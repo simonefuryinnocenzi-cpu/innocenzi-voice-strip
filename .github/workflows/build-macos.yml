@@ -6,7 +6,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Select oldest available Xcode
@@ -27,5 +31,5 @@ jobs:
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: InnocenziVoiceStrip-macOS
+          name: InnocenziVoiceStrip-macOS-${{ matrix.os }}
           path: InnocenziVoiceStrip-macOS.zip
