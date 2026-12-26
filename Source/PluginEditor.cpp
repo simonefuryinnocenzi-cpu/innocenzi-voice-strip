@@ -71,7 +71,7 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
-        knob->label.setFont (juce::FontOptions (13.0f, juce::Font::bold));
+        knob->label.setFont (juce::Font (13.0f, juce::Font::bold));
         addAndMakeVisible (knob->slider);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
@@ -134,7 +134,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff17171a));
     g.setColour (juce::Colours::white);
-    g.setFont (juce::FontOptions (30.0f, juce::Font::bold));
+    g.setFont (juce::Font (30.0f, juce::Font::bold));
     g.drawText ("INNOCENZI  VOICE STRIP", 24, 14, 600, 38,
                 juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffc82828));
@@ -144,7 +144,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     area.removeFromTop (64);
     area.removeFromBottom (52);
     int sectionWidth = area.getWidth() / 5;
-    g.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
     for (int s = 0; s < 5; ++s)
     {
         auto sec = area.withX (area.getX() + s * sectionWidth)
@@ -165,7 +165,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xffc82828));
     g.fillRoundedRectangle (filled.toFloat(), 4.0f);
     g.setColour (juce::Colours::white);
-    g.setFont (juce::FontOptions (12.0f));
+    g.setFont (juce::Font (12.0f));
     g.drawText ("GR 1176 " + juce::String (processor.gr1176Db.load(), 1) + " dB   LA-2A " + juce::String (processor.grLa2aDb.load(), 1) + " dB   LIM " + juce::String (processor.grLimiterDb.load(), 1) + " dB",
                 meter.getX() + 8, meter.getY(), 520, meter.getHeight(),
                 juce::Justification::centredLeft);
