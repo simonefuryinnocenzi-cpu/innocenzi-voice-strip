@@ -55,3 +55,5 @@ Il workflow `.github/workflows/build-macos.yml` compila il plugin su un Mac
 virtuale GitHub e produce uno zip scaricabile dagli artefatti dell'azione.
 Basta caricare questa cartella in un repository GitHub e avviare l'azione
 "Build macOS plugin".
+
+> Build Intel per macOS 10.13 High Sierra e Logic Pro X.
