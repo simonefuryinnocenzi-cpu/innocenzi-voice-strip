@@ -1,0 +1,25 @@
+name: Build macOS plugin
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Collect plugin
+        run: |
+          mkdir -p dist
+          cp -R "build/InnocenziVoiceStrip_artefacts/Release/AU/Innocenzi Voice Strip.component" dist/
+          cp -R "build/InnocenziVoiceStrip_artefacts/Release/VST3/Innocenzi Voice Strip.vst3" dist/ || true
+          ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InnocenziVoiceStrip-macOS
+          path: InnocenziVoiceStrip-macOS.zip
