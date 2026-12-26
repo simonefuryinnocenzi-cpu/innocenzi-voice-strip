@@ -1,0 +1,45 @@
+#pragma once
+#include <JuceHeader.h>
+#include "PluginProcessor.h"
+#include <vector>
+#include <memory>
+
+class StripLookAndFeel : public juce::LookAndFeel_V4
+{
+public:
+    StripLookAndFeel();
+    void drawRotarySlider (juce::Graphics&, int x, int y, int width, int height,
+                           float sliderPos, float rotaryStartAngle,
+                           float rotaryEndAngle, juce::Slider&) override;
+};
+
+class InnocenziVoiceStripAudioProcessorEditor
+    : public juce::AudioProcessorEditor, private juce::Timer
+{
+public:
+    explicit InnocenziVoiceStripAudioProcessorEditor (InnocenziVoiceStripAudioProcessor&);
+    ~InnocenziVoiceStripAudioProcessorEditor() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    void timerCallback() override { repaint (meterBounds); }
+    void applyPreset (int index);
+
+    InnocenziVoiceStripAudioProcessor& processor;
+    StripLookAndFeel lookAndFeel;
+
+    struct Knob
+    {
+        juce::Slider slider;
+        juce::Label label;
+        std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+        int section = 0;
+    };
+    std::vector<std::unique_ptr<Knob>> knobs;
+    juce::TextButton presetClean { "Clean" }, presetGrunge { "Grunge Vocal" },
+                     presetIntimate { "Intimate" };
+    juce::Rectangle<int> meterBounds;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziVoiceStripAudioProcessorEditor)
+};
