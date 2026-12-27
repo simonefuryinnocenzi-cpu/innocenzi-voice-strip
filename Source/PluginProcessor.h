@@ -5,7 +5,7 @@
 
 // Innocenzi Voice Strip
 // Neve-style EQ -> 1176-style FET compressor -> LA-2A-style opto compressor
-// -> de-esser -> limiter
+// -> de-esser -> saturator -> limiter
 class InnocenziVoiceStripAudioProcessor : public juce::AudioProcessor
 {
 public:
@@ -39,6 +39,7 @@ public:
     std::atomic<float> gr1176Db { 0.0f };
     std::atomic<float> grLa2aDb { 0.0f };
     std::atomic<float> grLimiterDb { 0.0f };
+    std::atomic<float> outputDb { -60.0f };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -70,6 +71,8 @@ private:
     float envLaFast = 0.0f, envLaSlow = 0.0f, gainLa = 1.0f;
     float deessEnv = 0.0f;
     float limiterGain = 1.0f;
+    float satLp[2] = { 0.0f, 0.0f };
+    float vuEnv = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziVoiceStripAudioProcessor)
 };

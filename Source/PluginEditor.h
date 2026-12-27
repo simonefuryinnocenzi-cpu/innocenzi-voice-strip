@@ -23,7 +23,7 @@ public:
     void resized() override;
 
 private:
-    void timerCallback() override { repaint (meterBounds); }
+    void timerCallback() override { repaint(); }
     void applyPreset (int index);
 
     InnocenziVoiceStripAudioProcessor& processor;
@@ -40,6 +40,8 @@ private:
     juce::TextButton presetClean { "Clean" }, presetGrunge { "Grunge Vocal" },
                      presetIntimate { "Intimate" };
     juce::Rectangle<int> meterBounds;
+    juce::Rectangle<int> vuBounds;
+    float vuDisplayDb = -60.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziVoiceStripAudioProcessorEditor)
 };

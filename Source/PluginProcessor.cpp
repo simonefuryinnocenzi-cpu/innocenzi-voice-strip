@@ -100,6 +100,11 @@ InnocenziVoiceStripAudioProcessor::createLayout()
     add ("deessFreq","De-Esser Freq Hz",R (4000, 10000, 10.0f, 0.5f), 6500);
     add ("deessRange","De-Esser Range dB", R (0, 18, 0.1f), 8);
 
+    // Saturator (tape/tube colour before the limiter)
+    add ("satDrive", "Saturator Drive", R (0, 100, 0.1f), 25);
+    add ("satTone",  "Saturator Tone",  R (-100, 100, 0.1f), 0);
+    add ("satMix",   "Saturator Mix",   R (0, 100, 0.1f), 100);
+
     // Limiter
     add ("limIn",    "Limiter Input dB", R (-12, 24, 0.1f), 0);
     add ("ceiling",  "Ceiling dB",       R (-12, 0, 0.1f), -0.3f);
@@ -178,6 +183,18 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
     // De-esser
     const float deessAmt = param ("deess") / 100.0f;
     const float deessRange = param ("deessRange");
+
+    // Saturator (tape/tube colour before the limiter)
+    add ("satDrive", "Saturator Drive", R (0, 100, 0.1f), 25);
+    add ("satTone",  "Saturator Tone",  R (-100, 100, 0.1f), 0);
+    add ("satMix",   "Saturator Mix",   R (0, 100, 0.1f), 100);
+
+    // Saturator
+    const float satAmt = param ("satDrive") / 100.0f;
+    const float satGain = 1.0f + satAmt * 9.0f;
+    const float satMix = param ("satMix") / 100.0f;
+    const float satTone = param ("satTone") / 100.0f; // -1 dark .. +1 bright
+    const float satLpCoeff = coeffForMs (satTone < 0 ? 0.02f - satTone * 0.10f : 0.02f, sampleRate);
 
     // Limiter
     const float limInGain = dbToGain (param ("limIn"));
@@ -263,6 +280,19 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         float subtract = juce::jlimit (0.0f, 0.9f, 1.0f - dbToGain (-reductionDb));
         for (int ch = 0; ch < 2; ++ch) x[ch] -= band[ch] * subtract;
 
+        // ---- Saturator: asymmetric soft clip, even harmonics, tone tilt ----
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            float dry = x[ch];
+            float driven = dry * satGain;
+            float wet = std::tanh (driven + 0.18f * driven * std::abs (driven))
+                        / std::tanh (satGain * 0.7f + 0.3f) * 0.8f;
+            satLp[ch] = satLpCoeff * satLp[ch] + (1.0f - satLpCoeff) * wet;
+            float toned = satTone < 0 ? satLp[ch]
+                                      : wet + satTone * 0.5f * (wet - satLp[ch]);
+            x[ch] = dry * (1.0f - satMix) + toned * satMix;
+        }
+
         // ---- Limiter ----
         for (int ch = 0; ch < 2; ++ch) x[ch] *= limInGain;
         level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
@@ -273,13 +303,21 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             limiterGain = limRelC * limiterGain + (1 - limRelC) * limTarget;
         minLim = juce::jmin (minLim, limiterGain);
 
+        float outPeak = 0.0f;
         for (int ch = 0; ch < numCh; ++ch)
-            buffer.setSample (ch, i, x[ch] * limiterGain);
+        {
+            float out = x[ch] * limiterGain;
+            buffer.setSample (ch, i, out);
+            outPeak = juce::jmax (outPeak, std::abs (out));
+        }
+        float vuC = coeffForMs (outPeak > vuEnv ? 8.0f : 180.0f, sampleRate);
+        vuEnv = vuC * vuEnv + (1.0f - vuC) * outPeak;
     }
 
     gr1176Db.store (gainToDb (minFet));
     grLa2aDb.store (gainToDb (minLa));
     grLimiterDb.store (gainToDb (minLim));
+    outputDb.store (gainToDb (juce::jmax (vuEnv, 0.00001f)));
 }
 
 juce::AudioProcessorEditor* InnocenziVoiceStripAudioProcessor::createEditor()
