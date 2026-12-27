@@ -9,9 +9,31 @@ StripLookAndFeel::StripLookAndFeel()
     setColour (juce::TextButton::textColourOffId, juce::Colours::white);
 }
 
+void StripLookAndFeel::drawButtonBackground (juce::Graphics& g, juce::Button& b,
+                                             const juce::Colour&, bool highlighted, bool down)
+{
+    auto bounds = b.getLocalBounds().toFloat().reduced (2.0f);
+    if (! down)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillRoundedRectangle (bounds.translated (0, 4.0f), 10.0f);
+    }
+    juce::ColourGradient grad (juce::Colour (0xff4a4038), bounds.getX(), bounds.getY(),
+                               juce::Colour (0xff241c16), bounds.getX(), bounds.getBottom(), false);
+    g.setGradientFill (grad);
+    g.fillRoundedRectangle (bounds.translated (0, down ? 3.0f : 0.0f), 10.0f);
+    g.setColour (juce::Colour (0xffc9a86a));
+    g.drawRoundedRectangle (bounds.translated (0, down ? 3.0f : 0.0f), 10.0f, 1.5f);
+    if (highlighted)
+    {
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.fillRoundedRectangle (bounds.translated (0, down ? 3.0f : 0.0f), 10.0f);
+    }
+}
+
 void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                                          float sliderPos, float rotaryStartAngle,
-                                         float rotaryEndAngle, juce::Slider&)
+                                         float rotaryEndAngle, juce::Slider& slider)
 {
     auto bounds = juce::Rectangle<float> ((float) x, (float) y, (float) width, (float) height)
                       .reduced (6.0f);
@@ -19,10 +41,34 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     auto centre = bounds.getCentre();
     float angle = rotaryStartAngle + sliderPos * (rotaryEndAngle - rotaryStartAngle);
 
-    g.setColour (juce::Colour (0xff2b2118));
+    int section = (int) slider.getProperties().getWithDefault ("section", 0);
+    int knobIdx = (int) slider.getProperties().getWithDefault ("knobIndex", 0);
+    static const juce::uint32 neveColours[] = { 0xffb03030, 0xff3050a0, 0xff808080, 0xffd8c8a8,
+                                                0xff3050a0, 0xffb03030, 0xffd8c8a8, 0xff282828 };
+    juce::Colour body = section == 0 ? juce::Colour (neveColours[knobIdx % 8])
+                      : section == 1 ? juce::Colour (0xff1a1a1e)
+                      : section == 2 ? juce::Colour (0xff3a3230)
+                      : section == 3 ? juce::Colour (0xfff2ead8)
+                      : section == 4 ? juce::Colour (0xff101010)
+                                     : juce::Colour (0xffc9a227);
+    // soft shadow + body with top light
+    g.setColour (juce::Colours::black.withAlpha (0.45f));
+    g.fillEllipse (centre.x - radius, centre.y - radius + 3.0f, radius * 2, radius * 2);
+    juce::ColourGradient grad (body.brighter (0.45f), centre.x, centre.y - radius,
+                               body.darker (0.35f), centre.x, centre.y + radius, false);
+    g.setGradientFill (grad);
     g.fillEllipse (centre.x - radius, centre.y - radius, radius * 2, radius * 2);
-    g.setColour (juce::Colour (0xffc9a86a));
+    g.setColour (section == 5 ? juce::Colour (0xff8a6d14) : juce::Colour (0xffc9a86a));
     g.drawEllipse (centre.x - radius, centre.y - radius, radius * 2, radius * 2, 1.5f);
+    // analog skirt ticks
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    for (int i = 0; i <= 10; ++i)
+    {
+        float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * (float) i / 10.0f;
+        auto p1 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + 5.0f);
+        auto p2 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + 9.0f);
+        g.drawLine (p1, p2, 1.2f);
+    }
 
     juce::Path arc;
     arc.addCentredArc (centre.x, centre.y, radius + 3.0f, radius + 3.0f, 0.0f,
@@ -34,7 +80,7 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     pointer.addRectangle (-1.6f, -radius + 4.0f, 3.2f, radius * 0.55f);
     pointer.applyTransform (juce::AffineTransform::rotation (angle)
                                 .translated (centre.x, centre.y));
-    g.setColour (juce::Colour (0xfff2e4c4));
+    g.setColour (section == 3 ? juce::Colour (0xff2a4a2a) : juce::Colour (0xfff2e4c4));
     g.fillPath (pointer);
 }
 
@@ -64,16 +110,23 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
     : AudioProcessorEditor (&p), processor (p)
 {
     setLookAndFeel (&lookAndFeel);
+    int sectionCounters[6] = { 0, 0, 0, 0, 0, 0 };
     for (auto& def : knobDefs)
     {
         auto knob = std::make_unique<Knob>();
         knob->section = def.section;
+        knob->slider.getProperties().set ("section", def.section);
+        knob->slider.getProperties().set ("knobIndex", sectionCounters[def.section]++);
         knob->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         knob->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 16);
         knob->slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
         knob->label.setFont (juce::Font (13.0f, juce::Font::bold));
+        knob->label.setColour (juce::Label::textColourId,
+            def.section == 2 ? juce::Colour (0xff3a3230)
+          : def.section == 3 ? juce::Colour (0xffeaf5ea)
+                             : juce::Colour (0xfff2e4c4));
         addAndMakeVisible (knob->slider);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
@@ -151,19 +204,54 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawLine ((float) p.x - 6, (float) p.y + 3, (float) p.x + 6, (float) p.y - 3, 2.5f);
     }
 
-    g.setColour (juce::Colour (0xfff2e4c4));
-    g.setFont (juce::Font (32.0f, juce::Font::bold));
-    g.drawText ("INNOCENZI", 36, 22, 420, 40, juce::Justification::centredLeft);
-    g.setColour (juce::Colour (0xffd8432b));
-    g.setFont (juce::Font (20.0f, juce::Font::bold));
-    g.drawText ("VOICE STRIP", 38, 62, 420, 28, juce::Justification::centredLeft);
+    // Signature logo: white script, black outline, long I bars enclosing the name
+    {
+        auto sigFont = juce::Font (juce::Font::getDefaultSerifFontName(), 54.0f,
+                                   juce::Font::bold | juce::Font::italic);
+        g.setFont (sigFont);
+        for (int dx = -2; dx <= 2; ++dx)
+            for (int dy = -2; dy <= 2; ++dy)
+            {
+                g.setColour (juce::Colours::black);
+                g.drawText ("Innocenzi", 40 + dx, 14 + dy, 440, 62,
+                            juce::Justification::centredLeft);
+            }
+        g.setColour (juce::Colours::white);
+        g.drawText ("Innocenzi", 40, 14, 440, 62, juce::Justification::centredLeft);
+        // the I: two long bars above and below enclosing the other letters
+        g.setColour (juce::Colours::black);
+        g.fillRect (34, 12, 330, 7);
+        g.fillRect (34, 70, 330, 7);
+        g.setColour (juce::Colours::white);
+        g.fillRect (36, 14, 326, 3);
+        g.fillRect (36, 72, 326, 3);
+        // Voice Strip in gold-outlined italic
+        auto vsFont = juce::Font (juce::Font::getDefaultSerifFontName(), 30.0f,
+                                  juce::Font::bold | juce::Font::italic);
+        g.setFont (vsFont);
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dy = -1; dy <= 1; ++dy)
+            {
+                g.setColour (juce::Colour (0xffc9a227));
+                g.drawText ("Voice Strip", 44 + dx, 80 + dy, 340, 36,
+                            juce::Justification::centredLeft);
+            }
+        g.setColour (juce::Colour (0xff2a2019));
+        g.drawText ("Voice Strip", 44, 80, 340, 36, juce::Justification::centredLeft);
+    }
 
     // ---- Analog VU meter with needle ----
     auto vu = vuBounds.toFloat();
+    g.setColour (juce::Colour (0xff8a6d14));
+    g.fillRoundedRectangle (vu.expanded (7.0f), 14.0f);
+    juce::ColourGradient gold (juce::Colour (0xffe8c95a), vu.getX(), vu.getY(),
+                               juce::Colour (0xff9a7a1e), vu.getX(), vu.getBottom(), false);
+    g.setGradientFill (gold);
+    g.fillRoundedRectangle (vu.expanded (4.0f), 12.0f);
     g.setColour (juce::Colour (0xfff6ead0));
     g.fillRoundedRectangle (vu, 10.0f);
-    g.setColour (juce::Colour (0xff8a7a5c));
-    g.drawRoundedRectangle (vu, 10.0f, 3.0f);
+    g.setColour (juce::Colour (0xff5a4a10));
+    g.drawRoundedRectangle (vu, 10.0f, 2.0f);
     auto pivot = juce::Point<float> (vu.getCentreX(), vu.getBottom() - 14.0f);
     float radiusX = vu.getWidth() * 0.44f;
     float radiusY = vu.getHeight() - 34.0f;
@@ -172,7 +260,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         return pivot + juce::Point<float> (std::cos (ang) * (radiusX - shrink),
                                            -std::sin (ang) * (radiusY - shrink * 0.55f));
     };
-    const float marks[] = { -20, -10, -7, -5, -3, -1, 0, 3 };
+    const float marks[] = { -20, -10, -5, -3, 0, 3 };
     g.setFont (juce::Font (13.0f, juce::Font::bold));
     for (float m : marks)
     {
@@ -212,14 +300,123 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     {
         auto sec = area.withX (area.getX() + sIdx * sectionWidth)
                        .withWidth (sectionWidth - 8);
-        g.setColour (juce::Colour (0xff241b14));
-        g.fillRoundedRectangle (sec.toFloat(), 10.0f);
+        auto secF = sec.toFloat();
+        if (sIdx == 0) // wood grain
+        {
+            juce::ColourGradient wood (juce::Colour (0xff6a4226), secF.getX(), secF.getY(),
+                                       juce::Colour (0xff4a2c16), secF.getRight(), secF.getBottom(), false);
+            g.setGradientFill (wood);
+            g.fillRoundedRectangle (secF, 10.0f);
+            for (int i = 0; i < 26; ++i)
+            {
+                float yy = secF.getY() + secF.getHeight() * (float) i / 26.0f;
+                juce::Path grain;
+                grain.startNewSubPath (secF.getX() + 4, yy);
+                for (float xx = 0; xx <= secF.getWidth() - 8; xx += 18.0f)
+                    grain.lineTo (secF.getX() + 4 + xx,
+                                  yy + std::sin (xx * 0.045f + i * 1.7f) * 3.2f);
+                g.setColour (juce::Colour (0xff3a2010).withAlpha (0.35f));
+                g.strokePath (grain, juce::PathStrokeType (1.4f));
+            }
+        }
+        else if (sIdx == 1) // glossy black
+        {
+            juce::ColourGradient gloss (juce::Colour (0xff3c3c42), secF.getX(), secF.getY(),
+                                        juce::Colour (0xff050506), secF.getX(), secF.getBottom(), false);
+            g.setGradientFill (gloss);
+            g.fillRoundedRectangle (secF, 10.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.10f));
+            g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.32f), 10.0f);
+        }
+        else if (sIdx == 2) // pearl white
+        {
+            juce::ColourGradient pearl (juce::Colour (0xffffffff), secF.getX(), secF.getY(),
+                                        juce::Colour (0xffe3d9c8), secF.getRight(), secF.getBottom(), false);
+            g.setGradientFill (pearl);
+            g.fillRoundedRectangle (secF, 10.0f);
+            g.setColour (juce::Colour (0xfff2d8e8).withAlpha (0.35f));
+            g.fillEllipse (secF.getX() + 10, secF.getY() + 40, secF.getWidth() * 0.7f, 90.0f);
+        }
+        else if (sIdx == 3) // green pearl
+        {
+            juce::ColourGradient green (juce::Colour (0xff3f8e5a), secF.getX(), secF.getY(),
+                                        juce::Colour (0xff1e4a2e), secF.getRight(), secF.getBottom(), false);
+            g.setGradientFill (green);
+            g.fillRoundedRectangle (secF, 10.0f);
+            g.setColour (juce::Colour (0xffc8f2d8).withAlpha (0.28f));
+            g.fillEllipse (secF.getX() + 16, secF.getY() + 46, secF.getWidth() * 0.65f, 84.0f);
+        }
+        else if (sIdx == 4) // Ferrari red
+        {
+            juce::ColourGradient red (juce::Colour (0xffe02020), secF.getX(), secF.getY(),
+                                      juce::Colour (0xff8e0a0a), secF.getX(), secF.getBottom(), false);
+            g.setGradientFill (red);
+            g.fillRoundedRectangle (secF, 10.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.13f));
+            g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.30f), 10.0f);
+        }
+        else // purple with black veins
+        {
+            juce::ColourGradient purple (juce::Colour (0xff5a2a7a), secF.getX(), secF.getY(),
+                                         juce::Colour (0xff2e1442), secF.getRight(), secF.getBottom(), false);
+            g.setGradientFill (purple);
+            g.fillRoundedRectangle (secF, 10.0f);
+            for (int i = 0; i < 14; ++i)
+            {
+                juce::Path vein;
+                float xx = secF.getX() + secF.getWidth() * (float) i / 14.0f;
+                vein.startNewSubPath (xx, secF.getY() + 4);
+                for (float yy = 0; yy <= secF.getHeight() - 8; yy += 22.0f)
+                    vein.lineTo (xx + std::sin (yy * 0.05f + i * 2.3f) * 7.0f,
+                                 secF.getY() + 4 + yy);
+                g.setColour (juce::Colours::black.withAlpha (0.45f));
+                g.strokePath (vein, juce::PathStrokeType (1.6f));
+            }
+        }
         g.setColour (juce::Colour (accents[sIdx]));
-        g.drawRoundedRectangle (sec.toFloat(), 10.0f, 2.0f);
+        g.drawRoundedRectangle (secF, 10.0f, 2.0f);
         g.fillRect (sec.getX() + 14, sec.getY() + 34, sec.getWidth() - 28, 3);
-        g.setColour (juce::Colour (0xfff2e4c4));
+        g.setColour (sIdx == 2 ? juce::Colour (0xff3a3230) : juce::Colour (0xfff2e4c4));
         g.drawText (sectionNames[sIdx], sec.getX(), sec.getY() + 8,
                     sec.getWidth(), 24, juce::Justification::centred);
+    }
+
+    // Mini analog GR meters inside 1176 and LA-2A sections
+    for (int sIdx : { 1, 2 })
+    {
+        auto sec = area.withX (area.getX() + sIdx * sectionWidth)
+                       .withWidth (sectionWidth - 8);
+        auto face = juce::Rectangle<float> ((float) sec.getX() + 18,
+                                            (float) sec.getBottom() - 92,
+                                            (float) sec.getWidth() - 36, 78.0f);
+        g.setColour (juce::Colour (0xff8a6d14));
+        g.fillRoundedRectangle (face.expanded (3.0f), 8.0f);
+        g.setColour (juce::Colour (0xfff6ead0));
+        g.fillRoundedRectangle (face, 7.0f);
+        auto pivot2 = juce::Point<float> (face.getCentreX(), face.getBottom() - 8.0f);
+        float grDb = sIdx == 1 ? processor.gr1176Db.load() : processor.grLa2aDb.load();
+        float tt = juce::jlimit (0.0f, 1.0f, -grDb / 20.0f);
+        for (int i = 0; i <= 4; ++i)
+        {
+            float a = juce::MathConstants<float>::pi * (0.78f - 0.56f * (float) i / 4.0f);
+            auto q1 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.42f,
+                                                   -std::sin (a) * 52.0f);
+            auto q2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.36f,
+                                                   -std::sin (a) * 44.0f);
+            g.setColour (juce::Colour (0xff3a2f22));
+            g.drawLine (q1, q2, 2.0f);
+        }
+        float a = juce::MathConstants<float>::pi * (0.78f - 0.56f * tt);
+        auto tip2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.42f,
+                                                 -std::sin (a) * 54.0f);
+        g.setColour (juce::Colour (0xffc02818));
+        g.drawLine (pivot2, tip2, 2.5f);
+        g.setColour (juce::Colour (0xff2b2118));
+        g.fillEllipse (pivot2.x - 6, pivot2.y - 6, 12, 12);
+        g.setFont (juce::Font (12.0f, juce::Font::bold));
+        g.setColour (juce::Colour (0xff3a2f22));
+        g.drawText ("GR", (int) face.getCentreX() - 20, (int) face.getY() + 4, 40, 16,
+                    juce::Justification::centred);
     }
 
     // Gain reduction readout
@@ -263,6 +460,7 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
         auto sec = area.withX (area.getX() + sIdx * sectionWidth)
                        .withWidth (sectionWidth - 8);
         sec.removeFromTop (44);
+        if (sIdx == 1 || sIdx == 2) sec.removeFromBottom (100);
         int cellW = sec.getWidth() / cols;
         int cellH = sec.getHeight() / rows;
         auto cell = juce::Rectangle<int> (sec.getX() + (idx % cols) * cellW,
