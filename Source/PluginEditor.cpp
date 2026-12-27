@@ -6,6 +6,7 @@
 #include "BlueDeesser.h"
 #include "RedSaturator.h"
 #include "GoldLimiter.h"
+#include "ChassisBlack.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -394,35 +395,29 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     // Warm analog panel
     g.fillAll (juce::Colour (0xff101112));
-    // Album cover background (Pushed Into Nasty Anger), darkened for legibility
+    // Black brushed chassis texture chosen by Simone
     {
-        static juce::Image cover = []
+        static juce::Image chassisImg = []
         {
             juce::MemoryOutputStream mos;
-            juce::Base64::convertFromBase64 (mos, albumCoverBase64);
+            juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
             return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
         }();
-        if (cover.isValid())
+        if (chassisImg.isValid())
         {
-            auto bounds = getLocalBounds().toFloat();
-            float scale = juce::jmax (bounds.getWidth() / cover.getWidth(),
-                                      bounds.getHeight() / cover.getHeight());
-            float dw = cover.getWidth() * scale, dh = cover.getHeight() * scale;
-            g.setOpacity (0.85f);
-            g.drawImage (cover, juce::Rectangle<float> ((bounds.getWidth() - dw) * 0.5f,
-                                                        (bounds.getHeight() - dh) * 0.42f,
-                                                        dw, dh),
+            juce::Graphics::ScopedSaveState save (g);
+            juce::Path clip;
+            clip.addRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
+            g.reduceClipRegion (clip);
+            g.drawImage (chassisImg, getLocalBounds().toFloat(),
                          juce::RectanglePlacement::fillDestination);
-            g.setOpacity (1.0f);
-            g.setColour (juce::Colours::black.withAlpha (0.45f));
-            g.fillRect (bounds);
         }
     }
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (getLocalBounds().reduced (4).translated (0, 6).toFloat(), 16.0f);
-    juce::ColourGradient chassis (juce::Colour (0x99222428), 0, 0,
-                                  juce::Colour (0xcc17181a), 0, (float) getHeight(), false);
+    juce::ColourGradient chassis (juce::Colour (0x33222428), 0, 0,
+                                  juce::Colour (0x5517181a), 0, (float) getHeight(), false);
     g.setGradientFill (chassis);
     g.fillRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
     g.setColour (juce::Colours::white.withAlpha (0.16f));
