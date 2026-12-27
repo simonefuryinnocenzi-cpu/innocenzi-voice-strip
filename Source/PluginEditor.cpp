@@ -150,7 +150,11 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
         knob->label.setFont (juce::Font (13.0f, juce::Font::bold));
-        knob->label.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
+        knob->label.setColour (juce::Label::textColourId,
+            def.section == 0 ? juce::Colour (0xffeae2d3)
+          : def.section == 2 ? juce::Colour (0xff1f1f1d)
+          : def.section == 5 ? juce::Colour (0xff141414)
+                             : juce::Colour (0xffe6e6e6));
         addAndMakeVisible (knob->slider);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
@@ -334,8 +338,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     area.removeFromTop (124);
     area.removeFromBottom (52);
     int sectionWidth = area.getWidth() / 6;
-    static const juce::uint32 accents[] = { 0xff3d4046, 0xff3d4046, 0xff3d4046,
-                                            0xff3d4046, 0xffc08a4e, 0xff3d4046 };
+    static const juce::uint32 accents[] = { 0xff3b2113, 0xff3d4046, 0xffcfc5b0,
+                                            0xff9b6fb3, 0xff1a1a1a, 0xff8c6d1f };
     g.setFont (juce::Font (16.0f, juce::Font::bold));
     for (int sIdx = 0; sIdx < 6; ++sIdx)
     {
@@ -344,26 +348,91 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         auto secF = sec.toFloat();
         g.setColour (juce::Colours::black.withAlpha (0.60f));
         g.fillRoundedRectangle (secF.translated (0, 7.0f), 10.0f);
-        // Graphite panels: micro-contrast steps, no hue coding
+        // Section finishes: wood / black anodised / ivory lacquer /
+        // pearl violet / Ferrari red enamel / brushed gold
         {
-            juce::Colour topC = (sIdx % 2 == 0) ? juce::Colour (0xff26282c)
-                                                : juce::Colour (0xff1e2023);
-            juce::Colour botC = (sIdx % 2 == 0) ? juce::Colour (0xff1e2023)
-                                                : juce::Colour (0xff17181a);
-            juce::ColourGradient panel (topC, secF.getX(), secF.getY(),
-                                        botC, secF.getX(), secF.getBottom(), false);
+            struct Finish { juce::uint32 base, light, dark; };
+            static const Finish finishes[] = {
+                { 0xff5a3621, 0xff7a4d31, 0xff3b2113 }, // EQ walnut
+                { 0xff151618, 0xff26282c, 0xff0b0c0e }, // 1176 black anodised
+                { 0xffeae3d2, 0xfff5f1e6, 0xffcfc5b0 }, // LA-2A ivory
+                { 0xff5b2c6f, 0xff9b6fb3, 0xff361844 }, // de-esser pearl violet
+                { 0xffcc0000, 0xffff2a2a, 0xff8a0000 }, // saturator Ferrari
+                { 0xffd4af37, 0xfff2d06b, 0xff8c6d1f }  // limiter gold
+            };
+            const auto& fin = finishes[sIdx];
+            juce::ColourGradient panel (juce::Colour (fin.light), secF.getX(), secF.getY(),
+                                        juce::Colour (fin.dark), secF.getX(), secF.getBottom(), false);
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
-            // faint brushed texture, luminance only
-            for (int i = 0; i < 22; ++i)
+            g.setColour (juce::Colour (fin.base).withAlpha (0.55f));
+            g.fillRoundedRectangle (secF.reduced (3.0f), 9.0f);
+
+            if (sIdx == 0) // wood grain veins
             {
-                float yy = secF.getY() + secF.getHeight() * (float) i / 22.0f;
-                g.setColour (juce::Colours::white.withAlpha (0.025f));
-                g.drawLine (secF.getX() + 6, yy, secF.getRight() - 6,
-                            yy + std::sin (i * 1.7f) * 1.5f, 1.0f);
+                for (int i = 0; i < 30; ++i)
+                {
+                    float yy = secF.getY() + secF.getHeight() * (float) i / 30.0f;
+                    juce::Path grain;
+                    grain.startNewSubPath (secF.getX() + 4, yy);
+                    for (float xx = 0; xx <= secF.getWidth() - 8; xx += 16.0f)
+                        grain.lineTo (secF.getX() + 4 + xx,
+                                      yy + std::sin (xx * 0.04f + i * 1.9f) * 3.4f
+                                         + std::sin (xx * 0.011f + i) * 2.0f);
+                    g.setColour (juce::Colour (i % 3 == 0 ? 0xff7a4d31 : 0xff3b2113)
+                                     .withAlpha (i % 3 == 0 ? 0.30f : 0.45f));
+                    g.strokePath (grain, juce::PathStrokeType (i % 4 == 0 ? 2.2f : 1.2f));
+                }
+                // satin wax sheen
+                g.setColour (juce::Colours::white.withAlpha (0.07f));
+                g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.4f), 10.0f);
+            }
+            else if (sIdx == 1 || sIdx == 5) // brushed metal horizontal micro-texture
+            {
+                for (int i = 0; i < 90; ++i)
+                {
+                    float yy = secF.getY() + secF.getHeight() * (float) i / 90.0f;
+                    g.setColour (juce::Colours::white.withAlpha (i % 2 == 0 ? 0.045f : 0.0f));
+                    g.drawLine (secF.getX() + 5, yy, secF.getRight() - 5, yy, 1.0f);
+                    g.setColour (juce::Colours::black.withAlpha (i % 2 == 0 ? 0.0f : 0.06f));
+                    g.drawLine (secF.getX() + 5, yy + 1.0f, secF.getRight() - 5, yy + 1.0f, 1.0f);
+                }
+                g.setColour (juce::Colours::white.withAlpha (sIdx == 1 ? 0.10f : 0.16f));
+                g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.30f), 10.0f);
+            }
+            else if (sIdx == 2) // powder-coat grain
+            {
+                juce::Random rng (7);
+                for (int i = 0; i < 500; ++i)
+                {
+                    float xx = secF.getX() + rng.nextFloat() * secF.getWidth();
+                    float yy = secF.getY() + rng.nextFloat() * secF.getHeight();
+                    g.setColour (juce::Colour (0xffcfc5b0).withAlpha (0.18f));
+                    g.fillRect (xx, yy, 1.4f, 1.4f);
+                }
+            }
+            else if (sIdx == 3) // pearl iridescence
+            {
+                g.setColour (juce::Colour (0xff9b6fb3).withAlpha (0.35f));
+                g.fillEllipse (secF.getX() + 8, secF.getY() + 36,
+                               secF.getWidth() * 0.78f, 120.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.14f));
+                g.fillEllipse (secF.getX() + 30, secF.getY() + 180,
+                               secF.getWidth() * 0.6f, 90.0f);
+            }
+            else if (sIdx == 4) // automotive enamel specular
+            {
+                juce::ColourGradient spec (juce::Colours::white.withAlpha (0.34f),
+                                           secF.getX(), secF.getY(),
+                                           juce::Colours::transparentWhite,
+                                           secF.getX(), secF.getY() + secF.getHeight() * 0.45f, false);
+                g.setGradientFill (spec);
+                g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.45f), 10.0f);
+                g.setColour (juce::Colour (0xff8a0000).withAlpha (0.35f));
+                g.fillRoundedRectangle (secF.withTop (secF.getBottom() - 60.0f), 10.0f);
             }
             // header strip step
-            g.setColour (juce::Colours::white.withAlpha (0.05f));
+            g.setColour (juce::Colours::white.withAlpha (0.06f));
             g.fillRoundedRectangle (secF.withHeight (44.0f), 10.0f);
         }
         // raised plate bevel: light top/left, shade bottom/right
@@ -374,7 +443,10 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (accents[sIdx]));
         g.drawRoundedRectangle (secF, 10.0f, 2.0f);
         g.fillRect (sec.getX() + 14, sec.getY() + 34, sec.getWidth() - 28, 3);
-        g.setColour (juce::Colour (0xffe8e6e1));
+        g.setColour (sIdx == 0 ? juce::Colour (0xffeae2d3)
+                   : sIdx == 2 ? juce::Colour (0xff1f1f1d)
+                   : sIdx == 5 ? juce::Colour (0xff141414)
+                               : juce::Colours::white);
         g.drawText (sectionNames[sIdx], sec.getX(), sec.getY() + 8,
                     sec.getWidth(), 24, juce::Justification::centred);
     }
