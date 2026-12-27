@@ -280,6 +280,116 @@ void InnocenziVoiceStripAudioProcessorEditor::applyPreset (int index)
                 param->convertTo0to1 (values[i].value));
 }
 
+// Round black VU meter in the layout of Simone's photo: cream face,
+// scale 20..0 with red +2/+3 zone, percent dots, brass screws.
+static void drawRoundVu (juce::Graphics& g, juce::Point<float> centre, float r,
+                         float frac, const char* label)
+{
+    frac = juce::jlimit (0.0f, 1.0f, frac);
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.fillEllipse (centre.x - r, centre.y - r + 6.0f, r * 2, r * 2);
+    juce::ColourGradient body (juce::Colour (0xff2c2c30), centre.x, centre.y - r,
+                               juce::Colour (0xff0c0c0e), centre.x, centre.y + r, false);
+    g.setGradientFill (body);
+    g.fillEllipse (centre.x - r, centre.y - r, r * 2, r * 2);
+    g.setColour (juce::Colour (0xff46464b));
+    g.drawEllipse (centre.x - r, centre.y - r, r * 2, r * 2, 2.0f);
+    // cream face
+    juce::ColourGradient face (juce::Colour (0xffffedb8), centre.x, centre.y - r,
+                               juce::Colour (0xfff2cf8a), centre.x, centre.y + r * 0.4f, false);
+    g.setGradientFill (face);
+    g.fillEllipse (centre.x - r * 0.88f, centre.y - r * 0.92f, r * 1.76f, r * 1.34f);
+    // lower black mask with wavy top edge
+    juce::Path mask;
+    for (int i = 0; i <= 40; ++i)
+    {
+        float x = centre.x - r * 0.88f + 1.76f * r * (float) i / 40.0f;
+        float y = centre.y + r * 0.30f
+                - std::sin ((float) i / 40.0f * juce::MathConstants<float>::pi) * r * 0.22f;
+        if (i == 0) mask.startNewSubPath (x, y); else mask.lineTo (x, y);
+    }
+    mask.lineTo (centre.x + r * 0.88f, centre.y + r * 0.95f);
+    mask.lineTo (centre.x - r * 0.88f, centre.y + r * 0.95f);
+    mask.closeSubPath();
+    g.setGradientFill (body);
+    g.fillPath (mask);
+    g.setColour (juce::Colours::black);
+    g.strokePath (mask, juce::PathStrokeType (juce::jmax (2.0f, r * 0.05f)));
+
+    auto pivot = juce::Point<float> (centre.x, centre.y + r * 0.28f);
+    auto pt = [&] (float f, float rr)
+    {
+        float ang = juce::MathConstants<float>::pi * (0.82f - f * 0.64f);
+        return pivot + juce::Point<float> (std::cos (ang) * rr, -std::sin (ang) * rr);
+    };
+    // scale arc + red zone
+    juce::Path arc, redArc;
+    for (int i = 0; i <= 40; ++i)
+    {
+        auto q = pt ((float) i / 40.0f, r * 0.74f);
+        if (i == 0) arc.startNewSubPath (q); else arc.lineTo (q);
+        auto q2 = pt (0.78f + 0.22f * (float) i / 40.0f, r * 0.74f);
+        if (i == 0) redArc.startNewSubPath (q2); else redArc.lineTo (q2);
+    }
+    g.setColour (juce::Colour (0xff1e1e1e));
+    g.strokePath (arc, juce::PathStrokeType (juce::jmax (1.0f, r * 0.02f)));
+    g.setColour (juce::Colour (0xffe61e14));
+    g.strokePath (redArc, juce::PathStrokeType (juce::jmax (3.0f, r * 0.09f)));
+    struct Mark { const char* text; float f; };
+    static const Mark marks[] = { { "20", 0.02f }, { "10", 0.14f }, { "7", 0.24f },
+                                  { "5", 0.34f }, { "3", 0.46f }, { "2", 0.56f },
+                                  { "1", 0.66f }, { "0", 0.76f }, { "2", 0.90f },
+                                  { "3", 1.00f } };
+    g.setFont (juce::Font (juce::jmax (10.0f, r * 0.20f), juce::Font::bold));
+    for (auto& m : marks)
+    {
+        bool red = m.f >= 0.85f;
+        g.setColour (red ? juce::Colour (0xffe61e14) : juce::Colour (0xff191919));
+        g.drawLine (juce::Line<float> (pt (m.f, r * 0.74f), pt (m.f, r * 0.82f)),
+                    juce::jmax (1.0f, r * 0.025f));
+        auto tp = pt (m.f, r * 0.94f);
+        g.drawText (m.text, (int) tp.x - 16, (int) tp.y - 10, 32, 20,
+                    juce::Justification::centred);
+    }
+    static const Mark pct[] = { { "20", 0.10f }, { "40", 0.30f }, { "60", 0.50f },
+                                { "80", 0.66f }, { "100", 0.78f } };
+    g.setFont (juce::Font (juce::jmax (7.0f, r * 0.11f), juce::Font::bold));
+    g.setColour (juce::Colour (0xff191919));
+    for (auto& m : pct)
+    {
+        auto q = pt (m.f, r * 0.60f);
+        g.fillEllipse (q.x - 2.0f, q.y - 2.0f, 4.0f, 4.0f);
+        g.drawText (m.text, (int) q.x - 16, (int) (q.y + r * 0.05f), 32, 14,
+                    juce::Justification::centred);
+    }
+    g.setFont (juce::Font (juce::jmax (10.0f, r * 0.24f), juce::Font::bold));
+    g.drawText (label, (int) (centre.x + r * 0.52f) - 24, (int) (centre.y + r * 0.16f) - 12,
+                48, 24, juce::Justification::centred);
+    if (juce::String (label) == "VU")
+    {
+        g.setColour (juce::Colour (0xffe61e14));
+        g.drawText ("+", (int) (centre.x + r * 0.74f) - 12, (int) centre.y - 14,
+                    24, 24, juce::Justification::centred);
+    }
+    for (float sx : { centre.x - r * 0.72f, centre.x + r * 0.72f })
+    {
+        juce::ColourGradient brass (juce::Colour (0xffd8b878), sx, centre.y + r * 0.14f,
+                                    juce::Colour (0xff8a6530), sx, centre.y + r * 0.28f, false);
+        g.setGradientFill (brass);
+        g.fillEllipse (sx - r * 0.07f, centre.y + r * 0.14f, r * 0.14f, r * 0.14f);
+    }
+    // needle
+    g.setColour (juce::Colour (0xff141414));
+    g.drawLine (juce::Line<float> (pivot, pt (frac, r * 0.80f)),
+                juce::jmax (2.0f, r * 0.045f));
+    g.fillEllipse (pivot.x - r * 0.07f, pivot.y - r * 0.07f, r * 0.14f, r * 0.14f);
+    // zero-adjust knob at the bottom
+    g.setColour (juce::Colour (0xff1c1c1e));
+    g.fillEllipse (centre.x - r * 0.11f, centre.y + r * 0.58f, r * 0.22f, r * 0.22f);
+    g.setColour (juce::Colour (0xff3c3c41));
+    g.drawEllipse (centre.x - r * 0.11f, centre.y + r * 0.58f, r * 0.22f, r * 0.22f, 1.5f);
+}
+
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     // Warm analog panel
@@ -372,62 +482,14 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.drawText ("Voice Strip", 44, 80, 340, 36, juce::Justification::centredLeft);
     }
 
-    // ---- Analog VU meter with needle ----
-    auto vu = vuBounds.toFloat();
-    g.setColour (juce::Colour (0xff101112));
-    g.fillRoundedRectangle (vu.expanded (7.0f), 14.0f);
-    juce::ColourGradient gold (juce::Colour (0xff4a4d52), vu.getX(), vu.getY(),
-                               juce::Colour (0xff26282c), vu.getX(), vu.getBottom(), false);
-    g.setGradientFill (gold);
-    g.fillRoundedRectangle (vu.expanded (4.0f), 12.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.fillRoundedRectangle (vu.expanded (2.0f).translated (0, 3.0f), 11.0f);
+    // ---- Round analog VU meter (layout from Simone's photo) ----
     {
-        juce::ColourGradient amber (juce::Colour (0xffffe6b8), vu.getX(), vu.getY(),
-                                    juce::Colour (0xfff2b25c), vu.getX(), vu.getBottom(), false);
-        g.setGradientFill (amber);
-        g.fillRoundedRectangle (vu, 10.0f);
+        float targetDb = processor.outputDb.load();
+        vuDisplayDb += (targetDb - vuDisplayDb) * (targetDb > vuDisplayDb ? 0.45f : 0.12f);
+        float frac = juce::jlimit (0.0f, 1.0f, (vuDisplayDb + 20.0f) / 23.0f);
+        drawRoundVu (g, juce::Point<float> ((float) getWidth() * 0.5f, 74.0f),
+                     68.0f, frac, "VU");
     }
-    g.setColour (juce::Colours::black.withAlpha (0.22f));
-    g.fillRoundedRectangle (vu.withHeight (18.0f), 10.0f);
-    g.setColour (juce::Colour (0xff3d4046));
-    g.drawRoundedRectangle (vu, 10.0f, 2.0f);
-    auto pivot = juce::Point<float> (vu.getCentreX(), vu.getBottom() - 14.0f);
-    float radiusX = vu.getWidth() * 0.44f;
-    float radiusY = vu.getHeight() - 34.0f;
-    auto vuPoint = [&] (float ang, float shrink)
-    {
-        return pivot + juce::Point<float> (std::cos (ang) * (radiusX - shrink),
-                                           -std::sin (ang) * (radiusY - shrink * 0.55f));
-    };
-    const float marks[] = { -20, -10, -5, -3, 0, 3 };
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
-    for (float m : marks)
-    {
-        float t = juce::jlimit (0.0f, 1.0f, (m + 20.0f) / 23.0f);
-        float ang = juce::MathConstants<float>::pi * (0.78f - t * 0.56f);
-        auto p1 = vuPoint (ang, 0.0f);
-        auto p2 = vuPoint (ang, 14.0f);
-        g.setColour (m >= 0 ? juce::Colour (0xffc02818) : juce::Colour (0xff3a2f22));
-        g.drawLine (juce::Line<float> (p1, p2), 2.5f);
-        auto tp = vuPoint (ang, 34.0f);
-        g.drawText (juce::String ((int) m), (int) tp.x - 16, (int) tp.y - 9, 32, 18,
-                    juce::Justification::centred);
-    }
-    g.setColour (juce::Colour (0xff3a2f22));
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
-    g.drawText ("VU", (int) vu.getCentreX() - 30, (int) vu.getY() + 8, 60, 20,
-                juce::Justification::centred);
-    // needle with ballistics
-    float targetDb = processor.outputDb.load();
-    vuDisplayDb += (targetDb - vuDisplayDb) * (targetDb > vuDisplayDb ? 0.45f : 0.12f);
-    float t = juce::jlimit (0.0f, 1.0f, (vuDisplayDb + 20.0f) / 23.0f);
-    float ang = juce::MathConstants<float>::pi * (0.78f - t * 0.56f);
-    auto tip = vuPoint (ang, 6.0f);
-    g.setColour (juce::Colour (0xffc02818));
-    g.drawLine (juce::Line<float> (pivot, tip), 3.0f);
-    g.setColour (juce::Colour (0xff2b2118));
-    g.fillEllipse (pivot.x - 8, pivot.y - 8, 16, 16);
 
     auto area = getLocalBounds().reduced (16);
     area.removeFromTop (124);
@@ -547,46 +609,17 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                     sec.getWidth(), 24, juce::Justification::centred);
     }
 
-    // Mini analog GR meters inside 1176 and LA-2A sections
+    // Mini round GR meters inside 1176 and LA-2A, same VU layout
     for (int sIdx : { 1, 2 })
     {
         auto sec = area.withX (area.getX() + sIdx * sectionWidth)
                        .withWidth (sectionWidth - 8);
-        auto face = juce::Rectangle<float> ((float) sec.getX() + 18,
-                                            (float) sec.getBottom() - 92,
-                                            (float) sec.getWidth() - 36, 78.0f);
-        g.setColour (juce::Colour (0xff3d4046));
-        g.fillRoundedRectangle (face.expanded (3.0f), 8.0f);
-        {
-            juce::ColourGradient amber2 (juce::Colour (0xffffe6b8), face.getX(), face.getY(),
-                                         juce::Colour (0xfff2b25c), face.getX(), face.getBottom(), false);
-            g.setGradientFill (amber2);
-            g.fillRoundedRectangle (face, 7.0f);
-        }
-        auto pivot2 = juce::Point<float> (face.getCentreX(), face.getBottom() - 8.0f);
         float grDb = sIdx == 1 ? processor.gr1176Db.load() : processor.grLa2aDb.load();
-        float tt = juce::jlimit (0.0f, 1.0f, -grDb / 20.0f);
-        for (int i = 0; i <= 4; ++i)
-        {
-            float a = juce::MathConstants<float>::pi * (0.78f - 0.56f * (float) i / 4.0f);
-            auto q1 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.42f,
-                                                   -std::sin (a) * 52.0f);
-            auto q2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.36f,
-                                                   -std::sin (a) * 44.0f);
-            g.setColour (juce::Colour (0xff3a2f22));
-            g.drawLine (juce::Line<float> (q1, q2), 2.0f);
-        }
-        float a = juce::MathConstants<float>::pi * (0.78f - 0.56f * tt);
-        auto tip2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.42f,
-                                                 -std::sin (a) * 54.0f);
-        g.setColour (juce::Colour (0xffc02818));
-        g.drawLine (juce::Line<float> (pivot2, tip2), 2.5f);
-        g.setColour (juce::Colour (0xff2b2118));
-        g.fillEllipse (pivot2.x - 6, pivot2.y - 6, 12, 12);
-        g.setFont (juce::Font (12.0f, juce::Font::bold));
-        g.setColour (juce::Colour (0xff3a2f22));
-        g.drawText ("GR", (int) face.getCentreX() - 20, (int) face.getY() + 4, 40, 16,
-                    juce::Justification::centred);
+        // needle rests at right (0 GR) and swings left with reduction
+        float frac = 1.0f - juce::jlimit (0.0f, 1.0f, -grDb / 20.0f);
+        drawRoundVu (g, juce::Point<float> ((float) sec.getCentreX(),
+                                            (float) sec.getBottom() - 54.0f),
+                     48.0f, frac, "GR");
     }
 
     // Gain reduction readout
