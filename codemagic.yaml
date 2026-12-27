@@ -3,17 +3,19 @@ workflows:
     name: Innocenzi Voice Strip (macOS 10.13 Intel)
     instance_type: mac_mini_m2
     max_build_duration: 60
-    environment:
-      xcode: latest
     scripts:
       - name: Install CMake
         script: brew install cmake || true
       - name: Configure (Intel, macOS 10.13 High Sierra and later)
         script: |
           ls /Applications | grep -i xcode || true
-          XCODE=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort | head -1)
-          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          XCODE=$(ls -d /Applications/Xcode_16*.app /Applications/Xcode*.app 2>/dev/null | sort | head -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          export DEVELOPER_DIR="$XCODE/Contents/Developer"
+          sudo xcodebuild -license accept || true
           xcodebuild -version
+          xcrun --find clang
           cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
       - name: Build
         script: cmake --build build --config Release
