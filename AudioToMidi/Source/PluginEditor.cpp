@@ -70,11 +70,10 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (getLocalBounds().reduced (8).toFloat(), 14.0f, 1.5f);
 
     g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (juce::FontOptions (juce::Font::getDefaultSerifFontName(), 40.0f,
-                                              juce::Font::bold | juce::Font::italic)));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 40.0f, juce::Font::bold | juce::Font::italic));
     g.drawText ("Innocenzi", 28, 14, 300, 50, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffc08a4e));
-    g.setFont (juce::Font (juce::FontOptions (22.0f, juce::Font::bold | juce::Font::italic)));
+    g.setFont (juce::Font (22.0f, juce::Font::bold | juce::Font::italic));
     g.drawText ("Audio to MIDI", 30, 62, 300, 30, juce::Justification::centredLeft);
 
     // big note display
@@ -85,12 +84,12 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (display, 10.0f, 2.0f);
     int note = processor.currentNote.load();
     g.setColour (juce::Colour (0xff2a2a28));
-    g.setFont (juce::Font (juce::FontOptions (44.0f, juce::Font::bold)));
+    g.setFont (juce::Font (44.0f, juce::Font::bold));
     juce::String text = note >= 0
         ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1)
         : "--";
     g.drawText (text, display.toNearestInt(), juce::Justification::centred);
-    g.setFont (juce::Font (juce::FontOptions (14.0f)));
+    g.setFont (juce::Font (14.0f));
     float freq = processor.currentFreq.load();
     g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
                 display.toNearestInt().removeFromBottom (24), juce::Justification::centred);
@@ -105,11 +104,11 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (meter.withWidth ((int) (meter.getWidth() * frac)).toFloat(), 6.0f);
 
     g.setColour (juce::Colour (0xffe8e6e1));
-    g.setFont (juce::Font (juce::FontOptions (16.0f, juce::Font::bold)));
+    g.setFont (juce::Font (16.0f, juce::Font::bold));
     g.drawText ("Note registrate: " + juce::String (processor.noteCount.load()),
                 28, 146, 400, 24, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffa7a49c));
-    g.setFont (juce::Font (juce::FontOptions (13.0f)));
+    g.setFont (juce::Font (13.0f));
     g.drawText ("Canta o suona sulla traccia, poi Esporta MIDI e trascina il file su una traccia strumento in Logic.",
                 28, 170, 704, 22, juce::Justification::centredLeft);
 }
