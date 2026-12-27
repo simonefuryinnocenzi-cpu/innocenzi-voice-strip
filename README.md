@@ -58,3 +58,4 @@ Basta caricare questa cartella in un repository GitHub e avviare l'azione
 
 > Build Intel per macOS 10.13 High Sierra e Logic Pro X.
 
+
