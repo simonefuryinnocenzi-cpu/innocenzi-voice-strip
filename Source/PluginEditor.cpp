@@ -43,14 +43,11 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
 
     int section = (int) slider.getProperties().getWithDefault ("section", 0);
     int knobIdx = (int) slider.getProperties().getWithDefault ("knobIndex", 0);
-    static const juce::uint32 neveColours[] = { 0xffb03030, 0xff3050a0, 0xff808080, 0xffd8c8a8,
-                                                0xff3050a0, 0xffb03030, 0xffd8c8a8, 0xff282828 };
-    juce::Colour cap = section == 0 ? juce::Colour (neveColours[knobIdx % 8])
-                     : section == 1 ? juce::Colour (0xff2e6da8)
-                     : section == 2 ? juce::Colour (0xffb8860b)
-                     : section == 3 ? juce::Colour (0xfff2ead8)
-                     : section == 4 ? juce::Colour (0xff141414)
-                                    : juce::Colour (0xffc9a227);
+    // Design system: low-chroma neutrals, one copper accent (saturator cap)
+    static const juce::uint32 capGreys[] = { 0xff8b8d90, 0xff6e7076, 0xffa9a49c, 0xff55575c };
+    juce::Colour cap = section == 4 ? juce::Colour (0xffc08a4e)
+                     : section == 5 ? juce::Colour (0xffd8d4cc)
+                                    : juce::Colour (capGreys[knobIdx % 4]);
 
     // --- SSL-style detailed knob: skirt, fluted body, coloured cap, scale ---
     // printed scale ticks around the knob
@@ -103,7 +100,7 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     juce::Path arc;
     arc.addCentredArc (centre.x, centre.y, radius + 3.0f, radius + 3.0f, 0.0f,
                        rotaryStartAngle, angle, true);
-    g.setColour (juce::Colour (0xffffb020));
+    g.setColour (juce::Colour (0xffd9a566));
     g.strokePath (arc, juce::PathStrokeType (2.2f));
 
     juce::Path pointer;
@@ -153,10 +150,7 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
         knob->label.setFont (juce::Font (13.0f, juce::Font::bold));
-        knob->label.setColour (juce::Label::textColourId,
-            def.section == 2 ? juce::Colour (0xff3a3230)
-          : def.section == 3 ? juce::Colour (0xffeaf5ea)
-                             : juce::Colour (0xfff2e4c4));
+        knob->label.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
         addAndMakeVisible (knob->slider);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
@@ -218,20 +212,20 @@ void InnocenziVoiceStripAudioProcessorEditor::applyPreset (int index)
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     // Warm analog panel
-    g.fillAll (juce::Colour (0xff120d0a));
+    g.fillAll (juce::Colour (0xff101112));
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (getLocalBounds().reduced (4).translated (0, 6).toFloat(), 16.0f);
-    juce::ColourGradient chassis (juce::Colour (0xff3d2f24), 0, 0,
-                                  juce::Colour (0xff1e150f), 0, (float) getHeight(), false);
+    juce::ColourGradient chassis (juce::Colour (0xff222428), 0, 0,
+                                  juce::Colour (0xff17181a), 0, (float) getHeight(), false);
     g.setGradientFill (chassis);
     g.fillRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
     g.setColour (juce::Colours::white.withAlpha (0.16f));
     g.drawRoundedRectangle (getLocalBounds().reduced (7).toFloat(), 13.0f, 2.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.drawRoundedRectangle (getLocalBounds().reduced (10).toFloat(), 11.0f, 3.0f);
-    g.setColour (juce::Colour (0xffc9a86a));
-    g.drawRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f, 2.0f);
+    g.setColour (juce::Colour (0xff3d4046));
+    g.drawRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f, 1.5f);
 
     // Corner screws
     for (auto p : { juce::Point<int> (26, 26), { getWidth() - 26, 26 },
@@ -275,29 +269,29 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         for (int dx = -1; dx <= 1; ++dx)
             for (int dy = -1; dy <= 1; ++dy)
             {
-                g.setColour (juce::Colour (0xffc9a227));
+                g.setColour (juce::Colour (0xffc08a4e));
                 g.drawText ("Voice Strip", 44 + dx, 80 + dy, 340, 36,
                             juce::Justification::centredLeft);
             }
-        g.setColour (juce::Colour (0xff2a2019));
+        g.setColour (juce::Colour (0xff17181a));
         g.drawText ("Voice Strip", 44, 80, 340, 36, juce::Justification::centredLeft);
     }
 
     // ---- Analog VU meter with needle ----
     auto vu = vuBounds.toFloat();
-    g.setColour (juce::Colour (0xff8a6d14));
+    g.setColour (juce::Colour (0xff101112));
     g.fillRoundedRectangle (vu.expanded (7.0f), 14.0f);
-    juce::ColourGradient gold (juce::Colour (0xffe8c95a), vu.getX(), vu.getY(),
-                               juce::Colour (0xff9a7a1e), vu.getX(), vu.getBottom(), false);
+    juce::ColourGradient gold (juce::Colour (0xff4a4d52), vu.getX(), vu.getY(),
+                               juce::Colour (0xff26282c), vu.getX(), vu.getBottom(), false);
     g.setGradientFill (gold);
     g.fillRoundedRectangle (vu.expanded (4.0f), 12.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f));
     g.fillRoundedRectangle (vu.expanded (2.0f).translated (0, 3.0f), 11.0f);
-    g.setColour (juce::Colour (0xfff6ead0));
+    g.setColour (juce::Colour (0xffede8dc));
     g.fillRoundedRectangle (vu, 10.0f);
     g.setColour (juce::Colours::black.withAlpha (0.22f));
     g.fillRoundedRectangle (vu.withHeight (18.0f), 10.0f);
-    g.setColour (juce::Colour (0xff5a4a10));
+    g.setColour (juce::Colour (0xff3d4046));
     g.drawRoundedRectangle (vu, 10.0f, 2.0f);
     auto pivot = juce::Point<float> (vu.getCentreX(), vu.getBottom() - 14.0f);
     float radiusX = vu.getWidth() * 0.44f;
@@ -340,8 +334,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     area.removeFromTop (124);
     area.removeFromBottom (52);
     int sectionWidth = area.getWidth() / 6;
-    static const juce::uint32 accents[] = { 0xff3f6d8e, 0xff8e3f3f, 0xffb8860b,
-                                            0xff4a7a4a, 0xffd8432b, 0xff6a5a8e };
+    static const juce::uint32 accents[] = { 0xff3d4046, 0xff3d4046, 0xff3d4046,
+                                            0xff3d4046, 0xffc08a4e, 0xff3d4046 };
     g.setFont (juce::Font (16.0f, juce::Font::bold));
     for (int sIdx = 0; sIdx < 6; ++sIdx)
     {
@@ -350,77 +344,27 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         auto secF = sec.toFloat();
         g.setColour (juce::Colours::black.withAlpha (0.60f));
         g.fillRoundedRectangle (secF.translated (0, 7.0f), 10.0f);
-        if (sIdx == 0) // wood grain
+        // Graphite panels: micro-contrast steps, no hue coding
         {
-            juce::ColourGradient wood (juce::Colour (0xff6a4226), secF.getX(), secF.getY(),
-                                       juce::Colour (0xff4a2c16), secF.getRight(), secF.getBottom(), false);
-            g.setGradientFill (wood);
+            juce::Colour topC = (sIdx % 2 == 0) ? juce::Colour (0xff26282c)
+                                                : juce::Colour (0xff1e2023);
+            juce::Colour botC = (sIdx % 2 == 0) ? juce::Colour (0xff1e2023)
+                                                : juce::Colour (0xff17181a);
+            juce::ColourGradient panel (topC, secF.getX(), secF.getY(),
+                                        botC, secF.getX(), secF.getBottom(), false);
+            g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
-            for (int i = 0; i < 26; ++i)
+            // faint brushed texture, luminance only
+            for (int i = 0; i < 22; ++i)
             {
-                float yy = secF.getY() + secF.getHeight() * (float) i / 26.0f;
-                juce::Path grain;
-                grain.startNewSubPath (secF.getX() + 4, yy);
-                for (float xx = 0; xx <= secF.getWidth() - 8; xx += 18.0f)
-                    grain.lineTo (secF.getX() + 4 + xx,
-                                  yy + std::sin (xx * 0.045f + i * 1.7f) * 3.2f);
-                g.setColour (juce::Colour (0xff3a2010).withAlpha (0.35f));
-                g.strokePath (grain, juce::PathStrokeType (1.4f));
+                float yy = secF.getY() + secF.getHeight() * (float) i / 22.0f;
+                g.setColour (juce::Colours::white.withAlpha (0.025f));
+                g.drawLine (secF.getX() + 6, yy, secF.getRight() - 6,
+                            yy + std::sin (i * 1.7f) * 1.5f, 1.0f);
             }
-        }
-        else if (sIdx == 1) // glossy black
-        {
-            juce::ColourGradient gloss (juce::Colour (0xff3c3c42), secF.getX(), secF.getY(),
-                                        juce::Colour (0xff050506), secF.getX(), secF.getBottom(), false);
-            g.setGradientFill (gloss);
-            g.fillRoundedRectangle (secF, 10.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.10f));
-            g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.32f), 10.0f);
-        }
-        else if (sIdx == 2) // pearl white
-        {
-            juce::ColourGradient pearl (juce::Colour (0xffffffff), secF.getX(), secF.getY(),
-                                        juce::Colour (0xffe3d9c8), secF.getRight(), secF.getBottom(), false);
-            g.setGradientFill (pearl);
-            g.fillRoundedRectangle (secF, 10.0f);
-            g.setColour (juce::Colour (0xfff2d8e8).withAlpha (0.35f));
-            g.fillEllipse (secF.getX() + 10, secF.getY() + 40, secF.getWidth() * 0.7f, 90.0f);
-        }
-        else if (sIdx == 3) // green pearl
-        {
-            juce::ColourGradient green (juce::Colour (0xff3f8e5a), secF.getX(), secF.getY(),
-                                        juce::Colour (0xff1e4a2e), secF.getRight(), secF.getBottom(), false);
-            g.setGradientFill (green);
-            g.fillRoundedRectangle (secF, 10.0f);
-            g.setColour (juce::Colour (0xffc8f2d8).withAlpha (0.28f));
-            g.fillEllipse (secF.getX() + 16, secF.getY() + 46, secF.getWidth() * 0.65f, 84.0f);
-        }
-        else if (sIdx == 4) // Ferrari red
-        {
-            juce::ColourGradient red (juce::Colour (0xffe02020), secF.getX(), secF.getY(),
-                                      juce::Colour (0xff8e0a0a), secF.getX(), secF.getBottom(), false);
-            g.setGradientFill (red);
-            g.fillRoundedRectangle (secF, 10.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.13f));
-            g.fillRoundedRectangle (secF.withHeight (secF.getHeight() * 0.30f), 10.0f);
-        }
-        else // purple with black veins
-        {
-            juce::ColourGradient purple (juce::Colour (0xff5a2a7a), secF.getX(), secF.getY(),
-                                         juce::Colour (0xff2e1442), secF.getRight(), secF.getBottom(), false);
-            g.setGradientFill (purple);
-            g.fillRoundedRectangle (secF, 10.0f);
-            for (int i = 0; i < 14; ++i)
-            {
-                juce::Path vein;
-                float xx = secF.getX() + secF.getWidth() * (float) i / 14.0f;
-                vein.startNewSubPath (xx, secF.getY() + 4);
-                for (float yy = 0; yy <= secF.getHeight() - 8; yy += 22.0f)
-                    vein.lineTo (xx + std::sin (yy * 0.05f + i * 2.3f) * 7.0f,
-                                 secF.getY() + 4 + yy);
-                g.setColour (juce::Colours::black.withAlpha (0.45f));
-                g.strokePath (vein, juce::PathStrokeType (1.6f));
-            }
+            // header strip step
+            g.setColour (juce::Colours::white.withAlpha (0.05f));
+            g.fillRoundedRectangle (secF.withHeight (44.0f), 10.0f);
         }
         // raised plate bevel: light top/left, shade bottom/right
         g.setColour (juce::Colours::white.withAlpha (0.28f));
@@ -430,7 +374,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (accents[sIdx]));
         g.drawRoundedRectangle (secF, 10.0f, 2.0f);
         g.fillRect (sec.getX() + 14, sec.getY() + 34, sec.getWidth() - 28, 3);
-        g.setColour (sIdx == 2 ? juce::Colour (0xff3a3230) : juce::Colour (0xfff2e4c4));
+        g.setColour (juce::Colour (0xffe8e6e1));
         g.drawText (sectionNames[sIdx], sec.getX(), sec.getY() + 8,
                     sec.getWidth(), 24, juce::Justification::centred);
     }
@@ -443,9 +387,9 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         auto face = juce::Rectangle<float> ((float) sec.getX() + 18,
                                             (float) sec.getBottom() - 92,
                                             (float) sec.getWidth() - 36, 78.0f);
-        g.setColour (juce::Colour (0xff8a6d14));
+        g.setColour (juce::Colour (0xff3d4046));
         g.fillRoundedRectangle (face.expanded (3.0f), 8.0f);
-        g.setColour (juce::Colour (0xfff6ead0));
+        g.setColour (juce::Colour (0xffede8dc));
         g.fillRoundedRectangle (face, 7.0f);
         auto pivot2 = juce::Point<float> (face.getCentreX(), face.getBottom() - 8.0f);
         float grDb = sIdx == 1 ? processor.gr1176Db.load() : processor.grLa2aDb.load();
@@ -479,7 +423,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillRoundedRectangle (meter.toFloat(), 6.0f);
     float gr = juce::jlimit (0.0f, 20.0f, -(processor.gr1176Db.load() + processor.grLa2aDb.load() + processor.grLimiterDb.load()));
     auto filled = meter.withWidth ((int) (meter.getWidth() * gr / 20.0f));
-    g.setColour (juce::Colour (0xffd8432b));
+    g.setColour (juce::Colour (0xffc08a4e));
     g.fillRoundedRectangle (filled.toFloat(), 6.0f);
     g.setColour (juce::Colour (0xfff2e4c4));
     g.setFont (juce::Font (13.0f, juce::Font::bold));
