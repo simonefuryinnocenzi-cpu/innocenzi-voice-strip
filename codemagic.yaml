@@ -5,7 +5,7 @@ workflows:
     max_build_duration: 60
     scripts:
       - name: Install CMake
-        script: brew install cmake || true
+        script: brew install cmake ninja || true
       - name: Configure (Intel, macOS 10.13 High Sierra and later)
         script: |
           ls /Applications | grep -i xcode || true
@@ -16,14 +16,14 @@ workflows:
           sudo xcodebuild -license accept || true
           xcodebuild -version
           xcrun --find clang
-          cmake -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
       - name: Build
-        script: cmake --build build --config Release
+        script: cmake --build build
       - name: Collect plugin
         script: |
           mkdir -p dist
-          cp -R "build/InnocenziVoiceStrip_artefacts/Release/AU/Innocenzi Voice Strip.component" dist/
-          cp -R "build/InnocenziVoiceStrip_artefacts/Release/VST3/Innocenzi Voice Strip.vst3" dist/ || true
+          cp -R "$(find build -name 'Innocenzi Voice Strip.component' | head -1)" dist/
+          cp -R "$(find build -name 'Innocenzi Voice Strip.vst3' | head -1)" dist/ || true
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
