@@ -58,7 +58,7 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
         auto p1 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + 7.0f);
         auto p2 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + (major ? 13.0f : 10.0f));
         g.setColour (juce::Colours::white.withAlpha (major ? 0.75f : 0.40f));
-        g.drawLine (p1, p2, major ? 1.8f : 1.0f);
+        g.drawLine (juce::Line<float> (p1, p2), major ? 1.8f : 1.0f);
     }
     // drop shadow
     g.setColour (juce::Colours::black.withAlpha (0.65f));
@@ -76,7 +76,7 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
         auto p2 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius * 0.82f);
         g.setColour (i % 2 == 0 ? juce::Colours::black.withAlpha (0.35f)
                                 : juce::Colours::white.withAlpha (0.22f));
-        g.drawLine (p1, p2, 1.6f);
+        g.drawLine (juce::Line<float> (p1, p2), 1.6f);
     }
     // body
     float bodyR = radius * 0.82f;
@@ -314,7 +314,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         auto p1 = vuPoint (ang, 0.0f);
         auto p2 = vuPoint (ang, 14.0f);
         g.setColour (m >= 0 ? juce::Colour (0xffc02818) : juce::Colour (0xff3a2f22));
-        g.drawLine (p1, p2, 2.5f);
+        g.drawLine (juce::Line<float> (p1, p2), 2.5f);
         auto tp = vuPoint (ang, 34.0f);
         g.drawText (juce::String ((int) m), (int) tp.x - 16, (int) tp.y - 9, 32, 18,
                     juce::Justification::centred);
@@ -330,7 +330,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     float ang = juce::MathConstants<float>::pi * (0.78f - t * 0.56f);
     auto tip = vuPoint (ang, 6.0f);
     g.setColour (juce::Colour (0xffc02818));
-    g.drawLine (pivot, tip, 3.0f);
+    g.drawLine (juce::Line<float> (pivot, tip), 3.0f);
     g.setColour (juce::Colour (0xff2b2118));
     g.fillEllipse (pivot.x - 8, pivot.y - 8, 16, 16);
 
@@ -474,13 +474,13 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             auto q2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.36f,
                                                    -std::sin (a) * 44.0f);
             g.setColour (juce::Colour (0xff3a2f22));
-            g.drawLine (q1, q2, 2.0f);
+            g.drawLine (juce::Line<float> (q1, q2), 2.0f);
         }
         float a = juce::MathConstants<float>::pi * (0.78f - 0.56f * tt);
         auto tip2 = pivot2 + juce::Point<float> (std::cos (a) * face.getWidth() * 0.42f,
                                                  -std::sin (a) * 54.0f);
         g.setColour (juce::Colour (0xffc02818));
-        g.drawLine (pivot2, tip2, 2.5f);
+        g.drawLine (juce::Line<float> (pivot2, tip2), 2.5f);
         g.setColour (juce::Colour (0xff2b2118));
         g.fillEllipse (pivot2.x - 6, pivot2.y - 6, 12, 12);
         g.setFont (juce::Font (12.0f, juce::Font::bold));

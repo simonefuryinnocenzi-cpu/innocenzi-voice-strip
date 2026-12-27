@@ -100,11 +100,6 @@ InnocenziVoiceStripAudioProcessor::createLayout()
     add ("deessFreq","De-Esser Freq Hz",R (4000, 10000, 10.0f, 0.5f), 6500);
     add ("deessRange","De-Esser Range dB", R (0, 18, 0.1f), 8);
 
-    // Saturator (tape/tube colour before the limiter)
-    add ("satDrive", "Saturator Drive", R (0, 100, 0.1f), 25);
-    add ("satTone",  "Saturator Tone",  R (-100, 100, 0.1f), 0);
-    add ("satMix",   "Saturator Mix",   R (0, 100, 0.1f), 100);
-
     // Limiter
     add ("limIn",    "Limiter Input dB", R (-12, 24, 0.1f), 0);
     add ("ceiling",  "Ceiling dB",       R (-12, 0, 0.1f), -0.3f);
@@ -183,11 +178,6 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
     // De-esser
     const float deessAmt = param ("deess") / 100.0f;
     const float deessRange = param ("deessRange");
-
-    // Saturator (tape/tube colour before the limiter)
-    add ("satDrive", "Saturator Drive", R (0, 100, 0.1f), 25);
-    add ("satTone",  "Saturator Tone",  R (-100, 100, 0.1f), 0);
-    add ("satMix",   "Saturator Mix",   R (0, 100, 0.1f), 100);
 
     // Saturator
     const float satAmt = param ("satDrive") / 100.0f;
