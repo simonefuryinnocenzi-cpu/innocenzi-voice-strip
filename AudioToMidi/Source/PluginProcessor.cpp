@@ -1,0 +1,255 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+#include <cmath>
+
+static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
+{
+    using R = juce::NormalisableRange<float>;
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    auto add = [&layout] (const char* id, const char* name, R range, float def)
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID { id, 1 }, name, range, def));
+    };
+    add ("threshold", "Gate Threshold dB", R (-60, -6, 0.1f), -36);
+    add ("sensitivity", "Sensitivity", R (0, 100, 0.1f), 60);
+    add ("minNote", "Lowest Note", R (24, 72, 1), 36);
+    add ("maxNote", "Highest Note", R (60, 108, 1), 96);
+    add ("hold", "Note Hold ms", R (30, 400, 1), 90);
+    add ("transpose", "Transpose", R (-24, 24, 1), 0);
+    return layout;
+}
+
+InnocenziAudioToMidiProcessor::InnocenziAudioToMidiProcessor()
+    : AudioProcessor (BusesProperties()
+          .withInput ("Input", juce::AudioChannelSet::stereo(), true)
+          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMS", makeLayout())
+{
+}
+
+bool InnocenziAudioToMidiProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    return layouts.getMainOutputChannelSet() == layouts.getMainInputChannelSet()
+        && ! layouts.getMainInputChannelSet().isDisabled();
+}
+
+void InnocenziAudioToMidiProcessor::prepareToPlay (double sampleRate, int)
+{
+    sr = sampleRate;
+    ring.assign (4096, 0.0f);
+    ringPos = 0;
+    sinceAnalysis = 0;
+    activeNote = -1;
+    candidateNote = -1;
+    candidateCount = 0;
+    silenceCount = 0;
+}
+
+// YIN pitch detection (de Cheveigne & Kawahara), monophonic
+float InnocenziAudioToMidiProcessor::detectPitchYin (const std::vector<float>& buf,
+                                                     float minFreq, float maxFreq,
+                                                     float& confidence)
+{
+    const int N = (int) buf.size();
+    const int maxTau = juce::jmin (N / 2, (int) (sr / minFreq));
+    const int minTau = juce::jmax (2, (int) (sr / maxFreq));
+    std::vector<float> diff ((size_t) maxTau + 1, 0.0f);
+    for (int tau = 1; tau <= maxTau; ++tau)
+    {
+        float sum = 0.0f;
+        for (int i = 0; i + tau < N; ++i)
+        {
+            float d = buf[(size_t) i] - buf[(size_t) (i + tau)];
+            sum += d * d;
+        }
+        diff[(size_t) tau] = sum;
+    }
+    // cumulative mean normalised difference
+    diff[0] = 1.0f;
+    float running = 0.0f;
+    for (int tau = 1; tau <= maxTau; ++tau)
+    {
+        running += diff[(size_t) tau];
+        diff[(size_t) tau] = running > 0.0f ? diff[(size_t) tau] * (float) tau / running : 1.0f;
+    }
+    const float thresh = 0.15f;
+    int tauEst = -1;
+    for (int tau = minTau; tau <= maxTau; ++tau)
+    {
+        if (diff[(size_t) tau] < thresh)
+        {
+            while (tau + 1 <= maxTau && diff[(size_t) (tau + 1)] < diff[(size_t) tau])
+                ++tau;
+            tauEst = tau;
+            break;
+        }
+    }
+    if (tauEst < 0)
+    {
+        confidence = 0.0f;
+        return 0.0f;
+    }
+    confidence = juce::jlimit (0.0f, 1.0f, 1.0f - diff[(size_t) tauEst]);
+    // parabolic interpolation
+    float shift = 0.0f;
+    if (tauEst > 1 && tauEst < maxTau)
+    {
+        float a = diff[(size_t) (tauEst - 1)], b = diff[(size_t) tauEst], c = diff[(size_t) (tauEst + 1)];
+        float denom = a + c - 2.0f * b;
+        if (std::abs (denom) > 1.0e-9f)
+            shift = 0.5f * (a - c) / denom;
+    }
+    return (float) (sr / ((double) tauEst + shift));
+}
+
+void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+                                                  juce::MidiBuffer& midi)
+{
+    const int numSamples = buffer.getNumSamples();
+    const int numCh = juce::jmin (2, buffer.getNumChannels());
+    const float gateDb = param ("threshold");
+    const float sens = param ("sensitivity") / 100.0f;
+    const int minNote = (int) param ("minNote");
+    const int maxNote = (int) param ("maxNote");
+    const int transpose = (int) param ("transpose");
+    const int holdSamples = (int) (param ("hold") * 0.001 * sr);
+
+    float peak = 0.0f;
+    for (int i = 0; i < numSamples; ++i)
+    {
+        float mono = 0.0f;
+        for (int ch = 0; ch < numCh; ++ch)
+            mono += buffer.getSample (ch, i);
+        mono /= (float) juce::jmax (1, numCh);
+        peak = juce::jmax (peak, std::abs (mono));
+        ring[(size_t) ringPos] = mono;
+        ringPos = (ringPos + 1) % (int) ring.size();
+    }
+    sampleCounter += numSamples;
+    currentLevelDb.store (juce::Decibels::gainToDecibels (peak, -60.0f));
+
+    sinceAnalysis += numSamples;
+    const int hop = 512;
+    if (sinceAnalysis < hop)
+        return;
+    sinceAnalysis = 0;
+
+    const double nowSec = sampleCounter / sr;
+    auto endNote = [&] (int offset)
+    {
+        if (activeNote >= 0)
+        {
+            midi.addEvent (juce::MidiMessage::noteOff (1, activeNote), offset);
+            const juce::ScopedLock lock (recordLock);
+            recorded.push_back ({ activeNote, activeStartSec, nowSec, activeVelocity });
+            noteCount.store ((int) recorded.size());
+            activeNote = -1;
+            currentNote.store (-1);
+        }
+    };
+
+    const float levelDb = currentLevelDb.load();
+    if (levelDb < gateDb)
+    {
+        silenceCount += hop;
+        candidateNote = -1;
+        candidateCount = 0;
+        if (activeNote >= 0 && silenceCount > holdSamples)
+            endNote (0);
+        return;
+    }
+    silenceCount = 0;
+
+    // linearise ring buffer
+    std::vector<float> frame (ring.size());
+    for (size_t i = 0; i < ring.size(); ++i)
+        frame[i] = ring[(ringPos + i) % ring.size()];
+
+    float minFreq = 440.0f * std::pow (2.0f, (minNote - 69) / 12.0f);
+    float maxFreq = 440.0f * std::pow (2.0f, (maxNote - 69) / 12.0f);
+    float confidence = 0.0f;
+    float freq = detectPitchYin (frame, minFreq, maxFreq, confidence);
+    const float confNeeded = 0.95f - sens * 0.35f;
+    if (freq <= 0.0f || confidence < confNeeded)
+        return;
+
+    int note = (int) std::lround (69.0 + 12.0 * std::log2 (freq / 440.0)) + transpose;
+    note = juce::jlimit (0, 127, note);
+    currentFreq.store (freq);
+
+    if (note == candidateNote)
+        ++candidateCount;
+    else
+    {
+        candidateNote = note;
+        candidateCount = 1;
+    }
+    // require 2 consistent analyses (~23 ms at 44.1k) before switching
+    if (candidateCount >= 2 && note != activeNote)
+    {
+        endNote (0);
+        activeNote = note;
+        activeStartSec = nowSec;
+        activeVelocity = juce::jlimit (1, 127,
+            (int) juce::jmap (levelDb, gateDb, 0.0f, 40.0f, 127.0f));
+        midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) activeVelocity), 0);
+        currentNote.store (note);
+    }
+}
+
+void InnocenziAudioToMidiProcessor::clearRecording()
+{
+    const juce::ScopedLock lock (recordLock);
+    recorded.clear();
+    noteCount.store (0);
+    sampleCounter = 0.0;
+}
+
+bool InnocenziAudioToMidiProcessor::exportMidiFile (const juce::File& file, double bpm)
+{
+    juce::MidiMessageSequence seq;
+    {
+        const juce::ScopedLock lock (recordLock);
+        const double secPerBeat = 60.0 / juce::jmax (20.0, bpm);
+        for (auto& n : recorded)
+        {
+            seq.addEvent (juce::MidiMessage::noteOn (1, n.note, (juce::uint8) n.velocity),
+                          n.startSec / secPerBeat);
+            seq.addEvent (juce::MidiMessage::noteOff (1, n.note),
+                          juce::jmax (n.startSec + 0.05, n.endSec) / secPerBeat);
+        }
+    }
+    seq.updateMatchedPairs();
+    juce::MidiFile midi;
+    midi.setTicksPerQuarterNote (960);
+    midi.addTrack (seq);
+    juce::FileOutputStream out (file);
+    if (! out.openedOk())
+        return false;
+    out.setPosition (0);
+    out.truncate();
+    return midi.writeTo (out);
+}
+
+juce::AudioProcessorEditor* InnocenziAudioToMidiProcessor::createEditor()
+{
+    return new InnocenziAudioToMidiEditor (*this);
+}
+
+void InnocenziAudioToMidiProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    if (auto xml = apvts.copyState().createXml())
+        copyXmlToBinary (*xml, dest);
+}
+
+void InnocenziAudioToMidiProcessor::setStateInformation (const void* data, int size)
+{
+    if (auto xml = getXmlFromBinary (data, size))
+        apvts.replaceState (juce::ValueTree::fromXml (*xml));
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new InnocenziAudioToMidiProcessor();
+}

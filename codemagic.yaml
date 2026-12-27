@@ -18,12 +18,17 @@ workflows:
           xcrun --find clang
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
       - name: Build
-        script: cmake --build build
+        script: |
+          cmake --build build
+          cmake -S AudioToMidi -B build-midi -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          cmake --build build-midi
       - name: Collect plugin
         script: |
           mkdir -p dist
           cp -R "$(find build -name 'Innocenzi Voice Strip.component' | head -1)" dist/
           cp -R "$(find build -name 'Innocenzi Voice Strip.vst3' | head -1)" dist/ || true
+          cp -R "$(find build-midi -name 'Innocenzi Audio to MIDI.component' | head -1)" dist/
+          cp -R "$(find build-midi -name 'Innocenzi Audio to MIDI.vst3' | head -1)" dist/ || true
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
