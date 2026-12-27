@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "AlbumCover.h"
+#include "EqWood.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -390,6 +391,31 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
+            if (sIdx == 0)
+            {
+                // Wood background chosen by Simone for the NEVE EQ section
+                static juce::Image wood = []
+                {
+                    juce::MemoryOutputStream mos;
+                    juce::Base64::convertFromBase64 (mos, eqWoodBase64);
+                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                }();
+                if (wood.isValid())
+                {
+                    juce::Graphics::ScopedSaveState save (g);
+                    juce::Path clip;
+                    clip.addRoundedRectangle (secF, 10.0f);
+                    g.reduceClipRegion (clip);
+                    g.drawImage (wood, secF, juce::RectanglePlacement::fillDestination);
+                    // gentle darkening towards the bottom for label legibility
+                    juce::ColourGradient shade (juce::Colours::transparentBlack,
+                                                secF.getX(), secF.getY(),
+                                                juce::Colour (0x591e0f05),
+                                                secF.getX(), secF.getBottom(), false);
+                    g.setGradientFill (shade);
+                    g.fillRect (secF);
+                }
+            }
             // fine grain
             juce::Random rng (sIdx * 31 + 7);
             for (int i = 0; i < 350; ++i)
