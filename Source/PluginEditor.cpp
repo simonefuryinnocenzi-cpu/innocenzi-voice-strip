@@ -2,6 +2,7 @@
 #include "AlbumCover.h"
 #include "EqWood.h"
 #include "Purple1176.h"
+#include "WhiteLa2a.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -121,7 +122,8 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
         bool major = (i % 5 == 0);
         auto p1 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + 7.0f);
         auto p2 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + (major ? 13.0f : 10.0f));
-        g.setColour (juce::Colours::white.withAlpha (major ? 0.75f : 0.40f));
+        g.setColour (section == 2 ? juce::Colour (0xff2a2a28).withAlpha (major ? 0.85f : 0.50f)
+                                  : juce::Colours::white.withAlpha (major ? 0.75f : 0.40f));
         g.drawLine (juce::Line<float> (p1, p2), major ? 1.8f : 1.0f);
     }
     // drop shadow
@@ -210,11 +212,13 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->slider.getProperties().set ("knobIndex", sectionCounters[def.section]++);
         knob->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         knob->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 72, 16);
-        knob->slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+        knob->slider.setColour (juce::Slider::textBoxTextColourId,
+                                def.section == 2 ? juce::Colour (0xff2a2a28) : juce::Colours::white);
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
         knob->label.setFont (juce::Font (13.0f, juce::Font::bold));
-        knob->label.setColour (juce::Label::textColourId, juce::Colours::white);
+        knob->label.setColour (juce::Label::textColourId,
+                               def.section == 2 ? juce::Colour (0xff2a2a28) : juce::Colours::white);
         addAndMakeVisible (knob->slider);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
@@ -453,7 +457,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
-            if (sIdx == 0 || sIdx == 1)
+            if (sIdx <= 2)
             {
                 // Photo backgrounds chosen by Simone: wood for NEVE EQ,
                 // purple grunge for the 1176
@@ -469,7 +473,13 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Base64::convertFromBase64 (mos, purple1176Base64);
                     return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
                 }();
-                const juce::Image& bgImage = sIdx == 0 ? wood : purple;
+                static juce::Image white = []
+                {
+                    juce::MemoryOutputStream mos;
+                    juce::Base64::convertFromBase64 (mos, whiteLa2aBase64);
+                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                }();
+                const juce::Image& bgImage = sIdx == 0 ? wood : sIdx == 1 ? purple : white;
                 if (bgImage.isValid())
                 {
                     juce::Graphics::ScopedSaveState save (g);
