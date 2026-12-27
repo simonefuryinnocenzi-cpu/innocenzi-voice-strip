@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "AlbumCover.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -213,6 +214,30 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     // Warm analog panel
     g.fillAll (juce::Colour (0xff101112));
+    // Album cover background (Pushed Into Nasty Anger), darkened for legibility
+    {
+        static juce::Image cover = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, albumCoverBase64);
+            return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+        }();
+        if (cover.isValid())
+        {
+            auto bounds = getLocalBounds().toFloat();
+            float scale = juce::jmax (bounds.getWidth() / cover.getWidth(),
+                                      bounds.getHeight() / cover.getHeight());
+            float dw = cover.getWidth() * scale, dh = cover.getHeight() * scale;
+            g.setOpacity (0.85f);
+            g.drawImage (cover, juce::Rectangle<float> ((bounds.getWidth() - dw) * 0.5f,
+                                                        (bounds.getHeight() - dh) * 0.42f,
+                                                        dw, dh),
+                         juce::RectanglePlacement::fillDestination);
+            g.setOpacity (1.0f);
+            g.setColour (juce::Colours::black.withAlpha (0.45f));
+            g.fillRect (bounds);
+        }
+    }
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (getLocalBounds().reduced (4).translated (0, 6).toFloat(), 16.0f);
