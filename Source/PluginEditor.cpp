@@ -3,6 +3,7 @@
 #include "EqWood.h"
 #include "Purple1176.h"
 #include "WhiteLa2a.h"
+#include "BlueDeesser.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -457,7 +458,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
-            if (sIdx <= 2)
+            if (sIdx <= 3)
             {
                 // Photo backgrounds chosen by Simone: wood for NEVE EQ,
                 // purple grunge for the 1176
@@ -479,7 +480,14 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Base64::convertFromBase64 (mos, whiteLa2aBase64);
                     return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
                 }();
-                const juce::Image& bgImage = sIdx == 0 ? wood : sIdx == 1 ? purple : white;
+                static juce::Image blue = []
+                {
+                    juce::MemoryOutputStream mos;
+                    juce::Base64::convertFromBase64 (mos, blueDeesserBase64);
+                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                }();
+                const juce::Image& bgImage = sIdx == 0 ? wood : sIdx == 1 ? purple
+                                           : sIdx == 2 ? white : blue;
                 if (bgImage.isValid())
                 {
                     juce::Graphics::ScopedSaveState save (g);
