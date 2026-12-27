@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "AlbumCover.h"
 #include "EqWood.h"
+#include "Purple1176.h"
 
 StripLookAndFeel::StripLookAndFeel()
 {
@@ -452,22 +453,30 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
-            if (sIdx == 0)
+            if (sIdx == 0 || sIdx == 1)
             {
-                // Wood background chosen by Simone for the NEVE EQ section
+                // Photo backgrounds chosen by Simone: wood for NEVE EQ,
+                // purple grunge for the 1176
                 static juce::Image wood = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, eqWoodBase64);
                     return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
                 }();
-                if (wood.isValid())
+                static juce::Image purple = []
+                {
+                    juce::MemoryOutputStream mos;
+                    juce::Base64::convertFromBase64 (mos, purple1176Base64);
+                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                }();
+                const juce::Image& bgImage = sIdx == 0 ? wood : purple;
+                if (bgImage.isValid())
                 {
                     juce::Graphics::ScopedSaveState save (g);
                     juce::Path clip;
                     clip.addRoundedRectangle (secF, 10.0f);
                     g.reduceClipRegion (clip);
-                    g.drawImage (wood, secF, juce::RectanglePlacement::fillDestination);
+                    g.drawImage (bgImage, secF, juce::RectanglePlacement::fillDestination);
                     // gentle darkening towards the bottom for label legibility
                     juce::ColourGradient shade (juce::Colours::transparentBlack,
                                                 secF.getX(), secF.getY(),
