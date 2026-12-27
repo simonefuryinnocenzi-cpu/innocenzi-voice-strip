@@ -51,6 +51,67 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
                      : (knobIdx % 4 == 3 ? juce::Colour (0xff2e2e30)
                                          : juce::Colour (0xffe8e2d4));
 
+    if (section == 0)
+    {
+        // Neve-style coloured knobs from Simone's photo (EQ section):
+        // silver skirt disc, coloured body, pointer fin with white line.
+        static const juce::uint32 neveColours[] = { 0xff232a6b, 0xff7a1f2b,
+                                                    0xff9a968f, 0xff1c1c1e };
+        juce::Colour col (neveColours[knobIdx % 4]);
+        for (int i = 0; i <= 20; ++i)
+        {
+            float a = rotaryStartAngle + (rotaryEndAngle - rotaryStartAngle) * (float) i / 20.0f;
+            bool major = (i % 5 == 0);
+            auto p1 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + 7.0f);
+            auto p2 = centre + juce::Point<float> (std::sin (a), -std::cos (a)) * (radius + (major ? 13.0f : 10.0f));
+            g.setColour (juce::Colours::white.withAlpha (major ? 0.80f : 0.45f));
+            g.drawLine (juce::Line<float> (p1, p2), major ? 1.8f : 1.0f);
+        }
+        g.setColour (juce::Colours::black.withAlpha (0.60f));
+        g.fillEllipse (centre.x - radius - 3.0f, centre.y - radius + 8.0f,
+                       (radius + 3.0f) * 2, (radius + 3.0f) * 2);
+        // silver skirt
+        juce::ColourGradient skirt (juce::Colour (0xfff2f2f4), centre.x, centre.y - radius,
+                                    juce::Colour (0xffb9b7b2), centre.x, centre.y + radius, false);
+        g.setGradientFill (skirt);
+        g.fillEllipse (centre.x - radius - 3.0f, centre.y - radius + 2.0f,
+                       (radius + 3.0f) * 2, (radius + 3.0f) * 2);
+        g.setColour (juce::Colour (0xff78787d));
+        g.drawEllipse (centre.x - radius - 3.0f, centre.y - radius + 2.0f,
+                       (radius + 3.0f) * 2, (radius + 3.0f) * 2, 1.0f);
+        // coloured body
+        float bodyR = radius * 0.86f;
+        juce::ColourGradient body (col.brighter (0.45f), centre.x, centre.y - bodyR,
+                                   col.darker (0.45f), centre.x, centre.y + bodyR, false);
+        g.setGradientFill (body);
+        g.fillEllipse (centre.x - bodyR, centre.y - bodyR - 4.0f, bodyR * 2, bodyR * 2);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawEllipse (centre.x - bodyR, centre.y - bodyR - 4.0f, bodyR * 2, bodyR * 2, 1.2f);
+        g.setColour (juce::Colours::white.withAlpha (0.22f));
+        g.fillEllipse (centre.x - bodyR * 0.72f, centre.y - bodyR * 0.95f,
+                       bodyR * 1.27f, bodyR * 0.70f);
+        // pointer fin
+        juce::Path fin;
+        fin.addRectangle (-6.0f, -radius - 2.0f, 12.0f, radius * 0.75f);
+        fin.applyTransform (juce::AffineTransform::rotation (angle)
+                                .translated (centre.x, centre.y - 4.0f));
+        g.setGradientFill (body);
+        g.fillPath (fin);
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.strokePath (fin, juce::PathStrokeType (1.0f));
+        // white pointer line on the fin
+        auto dir = juce::Point<float> (std::sin (angle), -std::cos (angle));
+        g.setColour (juce::Colours::white);
+        g.drawLine (juce::Line<float> (centre + dir * (bodyR * 0.35f) + juce::Point<float> (0, -4.0f),
+                                       centre + dir * (radius + 1.0f) + juce::Point<float> (0, -4.0f)), 2.6f);
+        juce::Path arc;
+        arc.addCentredArc (centre.x, centre.y, radius + 3.0f, radius + 3.0f, 0.0f,
+                           rotaryStartAngle, angle, true);
+        g.setColour (juce::Colour (0xffd9a566));
+        g.strokePath (arc, juce::PathStrokeType (2.2f));
+        return;
+    }
+
     // --- SSL-style detailed knob: skirt, fluted body, coloured cap, scale ---
     // printed scale ticks around the knob
     for (int i = 0; i <= 20; ++i)
