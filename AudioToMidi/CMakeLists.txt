@@ -12,6 +12,7 @@ juce_add_plugin(InnocenziAudioToMidi
     PRODUCT_NAME "Innocenzi Audio to MIDI"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT TRUE IS_MIDI_EFFECT FALSE
     COPY_PLUGIN_AFTER_BUILD FALSE)
+juce_generate_juce_header(InnocenziAudioToMidi)
 target_sources(InnocenziAudioToMidi PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
 target_compile_definitions(InnocenziAudioToMidi PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
 target_link_libraries(InnocenziAudioToMidi PRIVATE juce::juce_audio_utils juce::juce_dsp
