@@ -241,8 +241,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (getLocalBounds().reduced (4).translated (0, 6).toFloat(), 16.0f);
-    juce::ColourGradient chassis (juce::Colour (0xff222428), 0, 0,
-                                  juce::Colour (0xff17181a), 0, (float) getHeight(), false);
+    juce::ColourGradient chassis (juce::Colour (0x99222428), 0, 0,
+                                  juce::Colour (0xcc17181a), 0, (float) getHeight(), false);
     g.setGradientFill (chassis);
     g.fillRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
     g.setColour (juce::Colours::white.withAlpha (0.16f));
@@ -387,7 +387,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             const auto& pal = palettes[sIdx];
             juce::ColourGradient panel (juce::Colour (pal.top), secF.getX(), secF.getY(),
                                         juce::Colour (pal.bottom), secF.getX(), secF.getBottom(), false);
-            panel.addColour (0.45, juce::Colour (pal.mid));
+            panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
             // fine grain
