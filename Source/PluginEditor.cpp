@@ -350,8 +350,19 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.fillRoundedRectangle (secF.translated (0, 7.0f), 10.0f);
         // Harrison-style grey console panels
         {
-            juce::ColourGradient panel (juce::Colour (0xff7d7d7d), secF.getX(), secF.getY(),
-                                        juce::Colour (0xff5c5c5c), secF.getX(), secF.getBottom(), false);
+            struct PanelPalette { juce::uint32 top, mid, bottom, header; };
+            static const PanelPalette palettes[] = {
+                { 0xff8a7f72, 0xff6f655a, 0xff554c43, 0xff2e2a26 }, // EQ warm grey
+                { 0xff6e7278, 0xff54585e, 0xff3e4247, 0xff232629 }, // 1176 cool graphite
+                { 0xff9a958a, 0xff7e7a70, 0xff625f56, 0xff33312c }, // LA-2A light warm
+                { 0xff6d7683, 0xff555e6b, 0xff404854, 0xff262c35 }, // de-esser blue-grey
+                { 0xff7d6f6a, 0xff625552, 0xff4a3f3c, 0xff2c2422 }, // saturator warm dark
+                { 0xff7a7a76, 0xff60605c, 0xff484844, 0xff2a2a28 }  // limiter neutral
+            };
+            const auto& pal = palettes[sIdx];
+            juce::ColourGradient panel (juce::Colour (pal.top), secF.getX(), secF.getY(),
+                                        juce::Colour (pal.bottom), secF.getX(), secF.getBottom(), false);
+            panel.addColour (0.45, juce::Colour (pal.mid));
             g.setGradientFill (panel);
             g.fillRoundedRectangle (secF, 10.0f);
             // fine grain
@@ -364,7 +375,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                 g.fillRect (xx, yy, 1.3f, 1.3f);
             }
             // dark header bar with lit IN button (drawn with title below)
-            g.setColour (juce::Colour (0xff2b2b2b));
+            g.setColour (juce::Colour (pal.header));
             g.fillRoundedRectangle (secF.withHeight (44.0f), 10.0f);
             g.setColour (juce::Colour (0xff3a3a3a));
             g.fillRect (secF.getX() + 4, secF.getY() + 34, secF.getWidth() - 8, 10.0f);
