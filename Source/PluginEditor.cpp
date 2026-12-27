@@ -165,18 +165,24 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff8a7a5c));
     g.drawRoundedRectangle (vu, 10.0f, 3.0f);
     auto pivot = juce::Point<float> (vu.getCentreX(), vu.getBottom() - 14.0f);
-    float radius = vu.getHeight() - 34.0f;
+    float radiusX = vu.getWidth() * 0.44f;
+    float radiusY = vu.getHeight() - 34.0f;
+    auto vuPoint = [&] (float ang, float shrink)
+    {
+        return pivot + juce::Point<float> (std::cos (ang) * (radiusX - shrink),
+                                           -std::sin (ang) * (radiusY - shrink * 0.55f));
+    };
     const float marks[] = { -20, -10, -7, -5, -3, -1, 0, 3 };
     g.setFont (juce::Font (13.0f, juce::Font::bold));
     for (float m : marks)
     {
         float t = juce::jlimit (0.0f, 1.0f, (m + 20.0f) / 23.0f);
         float ang = juce::MathConstants<float>::pi * (0.78f - t * 0.56f);
-        auto p1 = pivot + juce::Point<float> (std::cos (ang), -std::sin (ang)) * radius;
-        auto p2 = pivot + juce::Point<float> (std::cos (ang), -std::sin (ang)) * (radius - 12.0f);
+        auto p1 = vuPoint (ang, 0.0f);
+        auto p2 = vuPoint (ang, 14.0f);
         g.setColour (m >= 0 ? juce::Colour (0xffc02818) : juce::Colour (0xff3a2f22));
         g.drawLine (p1, p2, 2.5f);
-        auto tp = pivot + juce::Point<float> (std::cos (ang), -std::sin (ang)) * (radius - 26.0f);
+        auto tp = vuPoint (ang, 34.0f);
         g.drawText (juce::String ((int) m), (int) tp.x - 16, (int) tp.y - 9, 32, 18,
                     juce::Justification::centred);
     }
@@ -189,7 +195,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     vuDisplayDb += (targetDb - vuDisplayDb) * (targetDb > vuDisplayDb ? 0.45f : 0.12f);
     float t = juce::jlimit (0.0f, 1.0f, (vuDisplayDb + 20.0f) / 23.0f);
     float ang = juce::MathConstants<float>::pi * (0.78f - t * 0.56f);
-    auto tip = pivot + juce::Point<float> (std::cos (ang), -std::sin (ang)) * (radius - 4.0f);
+    auto tip = vuPoint (ang, 6.0f);
     g.setColour (juce::Colour (0xffc02818));
     g.drawLine (pivot, tip, 3.0f);
     g.setColour (juce::Colour (0xff2b2118));
