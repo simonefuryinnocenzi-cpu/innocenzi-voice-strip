@@ -24,8 +24,6 @@ workflows:
           cmake --build build-midi
           cmake -S Neve1081 -B build-1081 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
           cmake --build build-1081
-          cmake -S InnocenziSoothe -B build-soothe -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
-          cmake --build build-soothe
       - name: Collect plugin
         script: |
           mkdir -p dist
@@ -37,8 +35,6 @@ workflows:
           cp -R "$(find build-midi -name '*.vst3' | head -1)" dist/
           cp -R "$(find build-1081 -name 'Innocenzi 1081.component' | head -1)" dist/
           cp -R "$(find build-1081 -name '*.vst3' | head -1)" dist/
-          cp -R "$(find build-soothe -name 'Innocenzi Soothe.component' | head -1)" dist/
-          cp -R "$(find build-soothe -name '*.vst3' | head -1)" dist/
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
