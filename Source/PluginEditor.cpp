@@ -304,6 +304,14 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
     }
     for (auto* b : { &presetClean, &presetGrunge, &presetIntimate })
         addAndMakeVisible (b);
+    for (int i = 0; i < 7; ++i)
+    {
+        inButtons[i].setButtonText ("");
+        inButtons[i].setAlpha (0.0f); // invisible click target over the drawn IN cap
+        addAndMakeVisible (inButtons[i]);
+        inAttachments[i] = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
+            processor.apvts, "in" + juce::String (i), inButtons[i]);
+    }
     presetClean.onClick    = [this] { applyPreset (0); };
     presetGrunge.onClick   = [this] { applyPreset (1); };
     presetIntimate.onClick = [this] { applyPreset (2); };
@@ -654,8 +662,9 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             g.drawEllipse (bx - 16.0f, by - 16.0f, 32.0f, 32.0f, 2.0f);
             g.setColour (juce::Colour (0xff46464c));
             g.fillEllipse (bx - 13.0f, by - 13.0f, 26.0f, 26.0f);
-            juce::ColourGradient cap (juce::Colour (0xffd84a34), bx - 8.0f, by - 10.0f,
-                                      juce::Colour (0xff7a1408), bx + 10.0f, by + 12.0f, false);
+            bool inOn = processor.apvts.getRawParameterValue ("in" + juce::String (sIdx))->load() > 0.5f;
+            juce::ColourGradient cap (inOn ? juce::Colour (0xffd84a34) : juce::Colour (0xff5a3a34), bx - 8.0f, by - 10.0f,
+                                      inOn ? juce::Colour (0xff7a1408) : juce::Colour (0xff2e1c18), bx + 10.0f, by + 12.0f, false);
             g.setGradientFill (cap);
             g.fillEllipse (bx - 11.0f, by - 11.0f, 22.0f, 22.0f);
             g.setColour (juce::Colour (0xff3c0a06));
@@ -667,7 +676,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             g.drawText ("IN", (int) bx - 14, (int) by - 7, 28, 14,
                         juce::Justification::centred);
             // jewel pilot lamp
-            g.setColour (juce::Colour (0xffff3c28));
+            g.setColour (inOn ? juce::Colour (0xffff3c28) : juce::Colour (0xff4a2018));
             g.fillEllipse (bx - 20.0f, by - 4.0f, 6.0f, 6.0f);
             g.setColour (juce::Colour (0xff50140a));
             g.drawEllipse (bx - 20.0f, by - 4.0f, 6.0f, 6.0f, 1.0f);
@@ -778,6 +787,11 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
     auto bottom = area.removeFromBottom (52);
     meterBounds = bottom.reduced (0, 12);
 
+    for (int i = 0; i < 7; ++i)
+    {
+        auto sec = sectionBounds (area, i);
+        inButtons[i].setBounds (sec.getRight() - 46, sec.getY() + 4, 36, 36);
+    }
     int counters[7] = { 0, 0, 0, 0, 0, 0, 0 };
     int totals[7] = { 0, 0, 0, 0, 0, 0, 0 };
     for (auto& k : knobs) totals[k->section]++;

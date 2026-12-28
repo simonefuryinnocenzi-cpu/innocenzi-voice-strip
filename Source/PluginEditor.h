@@ -39,6 +39,8 @@ private:
         int section = 0;
     };
     std::vector<std::unique_ptr<Knob>> knobs;
+    juce::ToggleButton inButtons[7];
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> inAttachments[7];
     juce::TextButton presetClean { "Clean" }, presetGrunge { "Grunge Vocal" },
                      presetIntimate { "Intimate" };
     juce::Rectangle<int> meterBounds;

@@ -123,6 +123,11 @@ InnocenziVoiceStripAudioProcessor::createLayout()
     add ("limIn",    "Limiter Input dB", R (-12, 24, 0.1f), 0);
     add ("ceiling",  "Ceiling dB",       R (-12, 0, 0.1f), -0.3f);
     add ("limRel",   "Limiter Release ms", R (10, 500, 1.0f, 0.4f), 80);
+    // Section IN switches (bypass): on = section in the chain
+    for (int i = 0; i < 7; ++i)
+        layout.add (std::make_unique<juce::AudioParameterBool> (
+            juce::ParameterID { "in" + juce::String (i), 1 },
+            "IN " + juce::String (i + 1), true));
     return layout;
 }
 
@@ -224,6 +229,7 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         // the first tube stage (even-harmonic warmth, soft breakup when
         // cranked), Level is the output attenuator, Impedance loads the
         // source: low Z darkens and thickens, high Z opens the top end.
+        if (param ("in0") > 0.5f)
         {
             float gAmt = param ("soloGain") / 100.0f;
             float zAmt = param ("soloZ") / 100.0f;
@@ -247,7 +253,7 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         }
 
         // Neve EQ + preamp colour
-        for (int ch = 0; ch < 2; ++ch)
+        if (param ("in1") > 0.5f) for (int ch = 0; ch < 2; ++ch)
         {
             float s = x[ch];
             for (int f = 0; f < 4; ++f) s = filters[ch][f].process (s);
@@ -265,10 +271,11 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             float coloured = lfSat * 0.92f + hfSat;
             float mixAmt = 0.25f + drive * 0.65f;           // always a little iron in the path
             x[ch] = s * (1.0f - mixAmt) + coloured * mixAmt;
-            x[ch] *= fetInGain;
         }
 
+        for (int ch = 0; ch < 2; ++ch) x[ch] *= fetInGain;
         // ---- 1176 FET ----
+        if (param ("in2") > 0.5f) {
         float level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
         float c = level > env1176 ? fetAttC : fetRelC;
         env1176 = c * env1176 + (1 - c) * level;
@@ -295,7 +302,9 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             x[ch] = s * fetOutGain;
         }
 
+        }
         // ---- LA-2A opto ----
+        if (param ("in3") > 0.5f) {
         level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
         if (level > envLaFast)
         {
@@ -336,7 +345,9 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             x[ch] = s * 0.82f + laTubeLp[ch] * 0.18f;
         }
 
+        }
         // ---- De-esser ----
+        if (param ("in4") > 0.5f) {
         float band[2], bandMono = 0.0f;
         for (int ch = 0; ch < 2; ++ch)
         {
@@ -351,8 +362,9 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         float subtract = juce::jlimit (0.0f, 0.9f, 1.0f - dbToGain (-reductionDb));
         for (int ch = 0; ch < 2; ++ch) x[ch] -= band[ch] * subtract;
 
+        }
         // ---- Saturator: asymmetric soft clip, even harmonics, tone tilt ----
-        for (int ch = 0; ch < 2; ++ch)
+        if (param ("in5") > 0.5f) for (int ch = 0; ch < 2; ++ch)
         {
             float dry = x[ch];
             float driven = dry * satGain;
@@ -365,6 +377,7 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         }
 
         // ---- Limiter ----
+        if (param ("in6") > 0.5f) {
         for (int ch = 0; ch < 2; ++ch) x[ch] *= limInGain;
         level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
         float limTarget = level > ceiling ? ceiling / level : 1.0f;
@@ -373,6 +386,7 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         else
             limiterGain = limRelC * limiterGain + (1 - limRelC) * limTarget;
         minLim = juce::jmin (minLim, limiterGain);
+        } else limiterGain = 1.0f;
 
         float outPeak = 0.0f;
         for (int ch = 0; ch < numCh; ++ch)
