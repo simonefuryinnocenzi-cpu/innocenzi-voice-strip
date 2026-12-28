@@ -161,6 +161,46 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xff1e2228));
     g.setFont (juce::Font (16.0f, juce::Font::bold));
     g.drawText ("SOLO", 175, 1122, 70, 20, juce::Justification::centred);
+    // ---- veining + wear: brushed streaks, patina, scratches, dust ----
+    {
+        juce::Random rng (11);
+        for (int i = 0; i < 260; ++i) // vertical brushed veins
+        {
+            float x = rng.nextFloat() * 340.0f;
+            float y0 = rng.nextFloat() * 1180.0f;
+            float ln = 80.0f + rng.nextFloat() * 440.0f;
+            g.setColour (rng.nextBool() ? juce::Colours::white.withAlpha (0.02f + rng.nextFloat() * 0.05f)
+                                        : juce::Colours::black.withAlpha (0.03f + rng.nextFloat() * 0.06f));
+            g.drawLine (x, y0, x + (rng.nextFloat() - 0.5f) * 12.0f, y0 + ln, 1.0f);
+        }
+        for (int i = 0; i < 70; ++i) // warm patina blotches
+        {
+            float x = rng.nextFloat() * 340.0f, y = rng.nextFloat() * 1180.0f;
+            float r = 18.0f + rng.nextFloat() * 72.0f;
+            g.setColour (juce::Colour (0xff5c4628).withAlpha (0.02f + rng.nextFloat() * 0.04f));
+            g.fillEllipse (x - r, y - r * 0.6f, r * 2, r * 1.2f);
+        }
+        for (int i = 0; i < 220; ++i) // scratches
+        {
+            float x = rng.nextFloat() * 340.0f, y = rng.nextFloat() * 1180.0f;
+            float a = rng.nextFloat() * juce::MathConstants<float>::twoPi;
+            float ln = 4.0f + rng.nextFloat() * 38.0f;
+            g.setColour (rng.nextBool() ? juce::Colours::white.withAlpha (0.08f + rng.nextFloat() * 0.16f)
+                                        : juce::Colours::black.withAlpha (0.08f + rng.nextFloat() * 0.16f));
+            g.drawLine (x, y, x + ln * std::cos (a), y + ln * std::sin (a), 1.0f);
+        }
+        for (int i = 0; i < 2400; ++i) // dust and chips
+        {
+            g.setColour (rng.nextBool() ? juce::Colour (0xfffffaeb).withAlpha (0.05f + rng.nextFloat() * 0.2f)
+                                        : juce::Colours::black.withAlpha (0.05f + rng.nextFloat() * 0.2f));
+            g.fillRect (rng.nextFloat() * 340.0f, rng.nextFloat() * 1180.0f, 1.3f, 1.3f);
+        }
+        for (int i = 0; i < 4; ++i) // rubbed bright edges
+        {
+            g.setColour (juce::Colour (0xffebe6d7).withAlpha (0.10f - i * 0.02f));
+            g.drawRoundedRectangle (bounds.reduced (4 + i).toFloat(), 12.0f, 2.0f);
+        }
+    }
     g.setColour (juce::Colour (0xffebebe6));
     g.setFont (juce::Font (18.0f, juce::Font::bold));
     g.drawText ("1081", 30, 1128, 60, 22, juce::Justification::centredLeft);
