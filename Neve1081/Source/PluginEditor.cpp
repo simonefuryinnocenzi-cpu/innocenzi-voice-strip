@@ -10,15 +10,15 @@ namespace
 {
 struct Def { const char* id; int cx, cy, r; juce::uint32 colour; };
 const Def defs[] = {
-    { "gain",     170, 150, 62, 0xffa51923 }, // red gain
-    { "highFreq", 170, 360, 66, 0xffcdd0d4 }, // outer rings light grey
-    { "highGain", 170, 360, 44, 0xff787c82 }, // inner gains grey
-    { "hmFreq",   170, 545, 66, 0xffcdd0d4 },
-    { "hmGain",   170, 545, 44, 0xff787c82 },
-    { "lmFreq",   170, 790, 66, 0xffcdd0d4 },
-    { "lmGain",   170, 790, 44, 0xff787c82 },
-    { "lowFreq",  170, 975, 66, 0xffcdd0d4 },
-    { "lowGain",  170, 975, 44, 0xff1c2a4a }, // dark blue filter-style inner
+    { "gain",     170, 168, 54, 0xffa51923 }, // red gain
+    { "highFreq", 170, 375, 62, 0xffcdd0d4 }, // outer rings light grey
+    { "highGain", 170, 375, 40, 0xff787c82 }, // inner gains grey
+    { "hmFreq",   170, 585, 62, 0xffcdd0d4 },
+    { "hmGain",   170, 585, 40, 0xff787c82 },
+    { "lmFreq",   170, 800, 62, 0xffcdd0d4 },
+    { "lmGain",   170, 800, 40, 0xff787c82 },
+    { "lowFreq",  170, 985, 62, 0xffcdd0d4 },
+    { "lowGain",  170, 985, 40, 0xff1c2a4a }, // dark blue filter-style inner
 };
 struct Scale { int cy; const char* labels[12]; int count; };
 const Scale scales[] = {
@@ -43,6 +43,7 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
         k->slider.setColour (juce::Slider::rotarySliderFillColourId, k->colour);
         k->slider.setColour (juce::Slider::rotarySliderOutlineColourId,
                              juce::Colour (0xffa0a4aa));
+        k->slider.setAlpha (0.0f);
         addAndMakeVisible (k->slider);
         k->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, k->slider);
@@ -79,8 +80,8 @@ void Innocenzi1081Editor::resized()
                              (k->r + 6) * 2, (k->r + 6) * 2);
     hmHiQBtn.setBounds (105, 655, 62, 33);
     lmHiQBtn.setBounds (195, 655, 62, 33);
-    phantomBtn.setBounds (95, 1060, 70, 44);
-    eqInBtn.setBounds (95, 1110, 70, 44);
+    phantomBtn.setBounds (98, 1058, 62, 44); phantomBtn.setAlpha (0.85f);
+    eqInBtn.setBounds (166, 1058, 62, 44); eqInBtn.setAlpha (0.85f);
 }
 
 void Innocenzi1081Editor::paint (juce::Graphics& g)
@@ -100,6 +101,21 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
         if (bg.isValid())
             g.drawImage (bg, bounds.toFloat(), juce::RectanglePlacement::fillDestination);
     }
+    // pointer lines over the photographed knobs, following real values
+    for (auto& k : knobs)
+    {
+        double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
+        float ang = juce::MathConstants<float>::pi * 0.75f
+                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+        float r1 = (float) k->r * 0.45f, r2 = (float) k->r * 0.92f;
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawLine ((float)k->x + r1*std::cos(ang)+1.5f, (float)k->y + r1*std::sin(ang)+1.5f,
+                    (float)k->x + r2*std::cos(ang)+1.5f, (float)k->y + r2*std::sin(ang)+1.5f, 5.0f);
+        g.setColour (juce::Colours::white);
+        g.drawLine ((float)k->x + r1*std::cos(ang), (float)k->y + r1*std::sin(ang),
+                    (float)k->x + r2*std::cos(ang), (float)k->y + r2*std::sin(ang), 4.0f);
+    }
+    return;
     // raised panel bevel: light top/left, shade bottom/right
     g.setColour (juce::Colours::white.withAlpha (0.35f));
     g.drawRoundedRectangle (bounds.reduced (3).toFloat(), 10.0f, 2.5f);
