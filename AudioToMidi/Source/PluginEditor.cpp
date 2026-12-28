@@ -74,7 +74,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     g.drawText ("Innocenzi", 28, 14, 300, 50, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffc08a4e));
     g.setFont (juce::Font (22.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("Audio to MIDI", 30, 62, 300, 30, juce::Justification::centredLeft);
+    g.drawText ("Audio to MIDI  v2", 30, 62, 300, 30, juce::Justification::centredLeft);
 
     // big note display
     auto display = juce::Rectangle<float> (400, 18, 330, 92);

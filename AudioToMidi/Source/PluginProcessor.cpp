@@ -153,7 +153,7 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         sampleCounter = 0.0;
     }
     wasPlaying = isPlaying;
-    if (isPlaying) sampleCounter += numSamples;
+    sampleCounter += numSamples; // always advance: Logic may not report transport state to an effect
     const double nowSec = sampleCounter / sr;
     auto endNote = [&] (int offset)
     {
