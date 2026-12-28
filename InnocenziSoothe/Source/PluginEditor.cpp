@@ -1,0 +1,131 @@
+#include "PluginEditor.h"
+#include <cmath>
+InnocenziSootheEditor::InnocenziSootheEditor (InnocenziSootheProcessor& p)
+    : AudioProcessorEditor (&p), proc (p)
+{
+    auto setupKnob = [this] (juce::Slider& s, juce::Label& l, const juce::String& id,
+                             std::unique_ptr<SA>& att)
+    {
+        s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 20);
+        s.setColour (juce::Slider::rotarySliderFillColourId, juce::Colour (0xffffb03c));
+        s.setColour (juce::Slider::thumbColourId, juce::Colour (0xffffb03c));
+        addAndMakeVisible (s);
+        l.setJustificationType (juce::Justification::centred);
+        l.setColour (juce::Label::textColourId, juce::Colours::white);
+        addAndMakeVisible (l);
+        att = std::make_unique<SA> (proc.apvts, id, s);
+    };
+    setupKnob (depth, depthL, "depth", depthA);
+    setupKnob (detail, detailL, "detail", detailA);
+    setupKnob (mix, mixL, "mix", mixA);
+    setupKnob (maxCut, maxCutL, "maxCut", maxCutA);
+    for (auto* b : { &softBtn, &hardBtn, &inBtn })
+    {
+        b->setClickingTogglesState (true);
+        b->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffffaa28));
+        b->setColour (juce::TextButton::textColourOnId, juce::Colours::black);
+        addAndMakeVisible (*b);
+    }
+    inA = std::make_unique<BA> (proc.apvts, "in", inBtn);
+    auto syncSoft = [this]
+    {
+        bool soft = proc.apvts.getRawParameterValue ("soft")->load() > 0.5f;
+        softBtn.setToggleState (soft, juce::dontSendNotification);
+        hardBtn.setToggleState (! soft, juce::dontSendNotification);
+    };
+    softBtn.onClick = [this, syncSoft]
+    {
+        if (auto* par = proc.apvts.getParameter ("soft")) par->setValueNotifyingHost (1.0f);
+        syncSoft();
+    };
+    hardBtn.onClick = [this, syncSoft]
+    {
+        if (auto* par = proc.apvts.getParameter ("soft")) par->setValueNotifyingHost (0.0f);
+        syncSoft();
+    };
+    syncSoft();
+    setResizable (true, true);
+    setResizeLimits (640, 420, 1470, 930);
+    getConstrainer()->setFixedAspectRatio (980.0 / 620.0);
+    setSize (833, 527);
+    startTimerHz (24);
+}
+InnocenziSootheEditor::~InnocenziSootheEditor() { stopTimer(); }
+void InnocenziSootheEditor::resized()
+{
+    float s = (float) getWidth() / 980.0f;
+    auto R = [s] (int x, int y, int w, int h)
+    { return juce::Rectangle<int> ((int)(x*s), (int)(y*s), (int)(w*s), (int)(h*s)); };
+    displayArea = R (36, 120, 664, 350);
+    depth.setBounds (R (732, 150, 156, 180));  depthL.setBounds (R (732, 330, 156, 24));
+    detail.setBounds (R (718, 368, 104, 120)); detailL.setBounds (R (718, 488, 104, 24));
+    mix.setBounds (R (848, 368, 104, 120));    mixL.setBounds (R (848, 488, 104, 24));
+    maxCut.setBounds (R (560, 488, 120, 0));   maxCutL.setBounds (R (560, 488, 120, 24));
+    maxCut.setVisible (false); maxCutL.setVisible (false);
+    softBtn.setBounds (R (60, 510, 120, 52));
+    hardBtn.setBounds (R (210, 510, 120, 52));
+    inBtn.setBounds (R (360, 510, 120, 52));
+}
+void InnocenziSootheEditor::paint (juce::Graphics& g)
+{
+    float s = (float) getWidth() / 980.0f;
+    g.addTransform (juce::AffineTransform::scale (s));
+    auto bounds = juce::Rectangle<int> (0, 0, 980, 620);
+    juce::ColourGradient panel (juce::Colour (0xff2a2f3a), 0, 0,
+                                juce::Colour (0xff14171f), 0, 620, false);
+    g.setGradientFill (panel); g.fillRect (bounds);
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawRoundedRectangle (bounds.reduced (6).toFloat(), 18.0f, 3.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.6f));
+    g.drawRoundedRectangle (bounds.reduced (14).toFloat(), 14.0f, 3.0f);
+    // wear: scratches and dust
+    juce::Random rng (5);
+    for (int i = 0; i < 160; ++i)
+    {
+        float x = rng.nextFloat() * 980, y = rng.nextFloat() * 620;
+        g.setColour (rng.nextBool() ? juce::Colours::white.withAlpha (0.05f + rng.nextFloat()*0.12f)
+                                    : juce::Colours::black.withAlpha (0.06f + rng.nextFloat()*0.14f));
+        g.drawLine (x, y, x + 4 + rng.nextFloat()*60, y + (rng.nextFloat()-0.5f)*10, 1.0f);
+    }
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::Font (34.0f, juce::Font::bold));
+    g.drawText ("INNOCENZI  SOOTHE", 36, 24, 600, 42, juce::Justification::left);
+    g.setColour (juce::Colour (0xff96a0af));
+    g.setFont (juce::Font (19.0f));
+    g.drawText ("Dynamic Resonance Suppressor", 36, 68, 600, 26, juce::Justification::left);
+    float worst = proc.maxReductionDb.load();
+    g.setColour (juce::Colour (0xffff5a5a));
+    g.setFont (juce::Font (22.0f, juce::Font::bold));
+    g.drawText ("GR " + juce::String (worst, 1) + " dB", 760, 30, 190, 30, juce::Justification::right);
+    // display: band levels (blue) and reduction (red)
+    auto disp = juce::Rectangle<float> (36, 120, 664, 350);
+    g.setColour (juce::Colour (0xff0c0e14));
+    g.fillRoundedRectangle (disp, 12.0f);
+    g.setColour (juce::Colour (0xff5a6473));
+    g.drawRoundedRectangle (disp, 12.0f, 2.0f);
+    const int N = InnocenziSootheProcessor::numBands;
+    juce::Path levelPath, redPath;
+    for (int i = 0; i < N; ++i)
+    {
+        float x = disp.getX() + 20 + (disp.getWidth() - 40) * (float) i / (float) (N - 1);
+        float lvl = juce::jlimit (-70.0f, 0.0f, proc.bandLevelDb[(size_t)i].load());
+        float y = disp.getBottom() - 34 - (lvl + 70.0f) / 70.0f * (disp.getHeight() - 70);
+        float red = proc.bandReductionDb[(size_t)i].load();
+        float yr = disp.getY() + 26 + juce::jmin (24.0f, -red) / 24.0f * 90.0f;
+        if (i == 0) { levelPath.startNewSubPath (x, y); redPath.startNewSubPath (x, yr); }
+        else { levelPath.lineTo (x, y); redPath.lineTo (x, yr); }
+    }
+    g.setColour (juce::Colour (0xff78c8ff));
+    g.strokePath (levelPath, juce::PathStrokeType (3.0f));
+    g.setColour (juce::Colour (0xffff5a5a));
+    g.strokePath (redPath, juce::PathStrokeType (3.0f));
+    g.setColour (juce::Colour (0xff8c96a5));
+    g.setFont (juce::Font (16.0f));
+    const char* labs[] = { "100", "500", "1k", "5k", "10k", "16k" };
+    for (int i = 0; i < 6; ++i)
+        g.drawText (labs[i], 56 + i * 118, 438, 60, 20, juce::Justification::left);
+    g.setColour (juce::Colour (0xff96a0af));
+    g.setFont (juce::Font (19.0f));
+    g.drawText ("grunge-proof your vocal", 640, 524, 310, 26, juce::Justification::right);
+}
