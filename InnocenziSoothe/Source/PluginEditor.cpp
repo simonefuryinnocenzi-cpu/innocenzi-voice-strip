@@ -20,7 +20,12 @@ InnocenziSootheEditor::InnocenziSootheEditor (InnocenziSootheProcessor& p)
     setupKnob (detail, detailL, "detail", detailA);
     setupKnob (mix, mixL, "mix", mixA);
     setupKnob (maxCut, maxCutL, "maxCut", maxCutA);
-    for (auto* b : { &softBtn, &hardBtn, &inBtn })
+    setupKnob (tilt, tiltL, "tilt", tiltA);
+    setupKnob (attack, attackL, "attack", attackA);
+    setupKnob (release, releaseL, "release", releaseA);
+    setupKnob (lowFreq, lowFreqL, "lowFreq", lowFreqA);
+    setupKnob (highFreq, highFreqL, "highFreq", highFreqA);
+    for (auto* b : { &softBtn, &hardBtn, &inBtn, &deltaBtn, &latBtn })
     {
         b->setClickingTogglesState (true);
         b->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffffaa28));
@@ -28,6 +33,8 @@ InnocenziSootheEditor::InnocenziSootheEditor (InnocenziSootheProcessor& p)
         addAndMakeVisible (*b);
     }
     inA = std::make_unique<BA> (proc.apvts, "in", inBtn);
+    deltaA = std::make_unique<BA> (proc.apvts, "delta", deltaBtn);
+    latA = std::make_unique<BA> (proc.apvts, "lowLatency", latBtn);
     auto syncSoft = [this]
     {
         bool soft = proc.apvts.getRawParameterValue ("soft")->load() > 0.5f;
@@ -58,14 +65,23 @@ void InnocenziSootheEditor::resized()
     auto R = [s] (int x, int y, int w, int h)
     { return juce::Rectangle<int> ((int)(x*s), (int)(y*s), (int)(w*s), (int)(h*s)); };
     displayArea = R (36, 120, 664, 350);
-    depth.setBounds (R (732, 150, 156, 180));  depthL.setBounds (R (732, 330, 156, 24));
-    detail.setBounds (R (718, 368, 104, 120)); detailL.setBounds (R (718, 488, 104, 24));
-    mix.setBounds (R (848, 368, 104, 120));    mixL.setBounds (R (848, 488, 104, 24));
-    maxCut.setBounds (R (560, 488, 120, 0));   maxCutL.setBounds (R (560, 488, 120, 24));
+    depth.setBounds (R (718, 368, 104, 110));   depthL.setBounds (R (718, 352, 104, 20));
+    detail.setBounds (R (848, 368, 104, 110));  detailL.setBounds (R (848, 352, 104, 20));
+    mix.setBounds (R (718, 488, 104, 110));     mixL.setBounds (R (718, 472, 104, 20));
+    maxCut.setBounds (R (560, 488, 104, 0));   maxCutL.setBounds (R (560, 488, 104, 24));
     maxCut.setVisible (false); maxCutL.setVisible (false);
-    softBtn.setBounds (R (60, 510, 120, 52));
-    hardBtn.setBounds (R (210, 510, 120, 52));
-    inBtn.setBounds (R (360, 510, 120, 52));
+    tilt.setBounds (R (718, 120, 104, 110));    tiltL.setBounds (R (718, 104, 104, 20));
+    attack.setBounds (R (848, 120, 104, 110));  attackL.setBounds (R (848, 104, 104, 20));
+    release.setBounds (R (848, 244, 104, 110)); releaseL.setBounds (R (848, 228, 104, 20));
+    lowFreq.setBounds (R (718, 244, 104, 110)); lowFreqL.setBounds (R (718, 228, 104, 20));
+    highFreq.setBounds (R (560, 488, 104, 110)); highFreqL.setBounds (R (560, 472, 104, 20));
+    maxCut.setBounds (R (848, 488, 104, 110));  maxCutL.setBounds (R (848, 472, 104, 20));
+    maxCut.setVisible (true); maxCutL.setVisible (true);
+    softBtn.setBounds (R (36, 510, 104, 52));
+    hardBtn.setBounds (R (152, 510, 104, 52));
+    inBtn.setBounds (R (268, 510, 104, 52));
+    deltaBtn.setBounds (R (384, 510, 104, 52));
+    latBtn.setBounds (R (500, 510, 104, 52));
 }
 void InnocenziSootheEditor::paint (juce::Graphics& g)
 {

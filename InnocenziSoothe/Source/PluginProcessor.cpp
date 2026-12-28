@@ -11,6 +11,19 @@ static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
     layout.add (std::make_unique<juce::AudioParameterFloat> ("maxCut", "Max Cut dB", 1.0f, 24.0f, 12.0f));
     layout.add (std::make_unique<juce::AudioParameterBool> ("soft", "Soft Mode", true));
     layout.add (std::make_unique<juce::AudioParameterBool> ("in", "In", true));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("tilt", "Tilt", -100.0f, 100.0f, 0.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("attack", "Attack ms", 0.5f, 50.0f, 4.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("release", "Release ms", 10.0f, 600.0f, 90.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("stereoLink", "Stereo Link", 0.0f, 100.0f, 100.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("lowFreq", "Low Freq Hz", 40.0f, 2000.0f, 90.0f));
+    layout.add (std::make_unique<juce::AudioParameterFloat> ("highFreq", "High Freq Hz", 2000.0f, 20000.0f, 16000.0f));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("delta", "Delta Listen", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> ("lowLatency", "Low Latency", true));
+    for (int i = 0; i < 4; ++i)
+    {
+        layout.add (std::make_unique<juce::AudioParameterFloat> ("nodeFreq" + juce::String (i), "Node " + juce::String (i+1) + " Freq", 60.0f, 18000.0f, 250.0f * (float) (1 << (i*2))));
+        layout.add (std::make_unique<juce::AudioParameterFloat> ("nodeGain" + juce::String (i), "Node " + juce::String (i+1) + " Amount", -100.0f, 100.0f, 0.0f));
+    }
     return layout;
 }
 
@@ -85,6 +98,19 @@ void InnocenziSootheProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
     const float mix = apvts.getRawParameterValue ("mix")->load() / 100.0f;
     const float maxCut = apvts.getRawParameterValue ("maxCut")->load();
     const bool soft = apvts.getRawParameterValue ("soft")->load() > 0.5f;
+    const float tilt = apvts.getRawParameterValue ("tilt")->load() / 100.0f;
+    const float attackMs = apvts.getRawParameterValue ("attack")->load();
+    const float releaseMs = apvts.getRawParameterValue ("release")->load();
+    const float lowFreq = apvts.getRawParameterValue ("lowFreq")->load();
+    const float highFreq = apvts.getRawParameterValue ("highFreq")->load();
+    const bool delta = apvts.getRawParameterValue ("delta")->load() > 0.5f;
+    const bool lowLatency = apvts.getRawParameterValue ("lowLatency")->load() > 0.5f;
+    float nodeFreq[4], nodeGain[4];
+    for (int i = 0; i < 4; ++i)
+    {
+        nodeFreq[i] = apvts.getRawParameterValue ("nodeFreq" + juce::String (i))->load();
+        nodeGain[i] = apvts.getRawParameterValue ("nodeGain" + juce::String (i))->load() / 100.0f;
+    }
 
     // dry copy for mix
     juce::AudioBuffer<float> dry (numCh, numSamples);
@@ -92,9 +118,9 @@ void InnocenziSootheProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
         dry.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
     // detection on mono sum, in small hops
-    const int hop = 64;
-    const float atk = std::exp (-1.0f / (0.004f * (float) sr));   // ~4 ms
-    const float rel = std::exp (-1.0f / (0.090f * (float) sr));   // ~90 ms
+    const int hop = lowLatency ? 32 : 256;
+    const float atk = std::exp (-1.0f / ((attackMs * 0.001f) * (float) sr));
+    const float rel = std::exp (-1.0f / ((releaseMs * 0.001f) * (float) sr));
     const float gainSmooth = std::exp (-(float) hop / (0.012f * (float) sr));
 
     for (int start = 0; start < numSamples; start += hop)
@@ -136,8 +162,19 @@ void InnocenziSootheProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             float gate = soft ? (bbDb - 45.0f) : -42.0f;
             float over = excess - threshold;
             float target = 0;
-            if (over > 0 && lvlDb[(size_t)i] > gate)
-                target = -juce::jmin (maxCut, over * (0.4f + depth * 1.1f));
+            float bandFreq = bands[(size_t)i].freq;
+            float tiltWeight = 1.0f + tilt * (std::log2 (bandFreq / 1000.0f) / 4.0f);
+            float nodeWeight = 1.0f;
+            for (int nd = 0; nd < 4; ++nd)
+            {
+                float dist = std::abs (std::log2 (bandFreq / nodeFreq[nd]));
+                nodeWeight += nodeGain[nd] * std::exp (-dist * dist * 2.0f);
+            }
+            if (over > 0 && lvlDb[(size_t)i] > gate
+                && bandFreq >= lowFreq && bandFreq <= highFreq)
+                target = -juce::jmin (maxCut, over * (0.4f + depth * 1.1f)
+                                             * juce::jmax (0.0f, tiltWeight)
+                                             * juce::jmax (0.0f, nodeWeight));
             auto& b = bands[(size_t)i];
             b.q = 1.2f + detail * 3.3f;                    // Detail: narrower cuts
             b.gainDb = gainSmooth * b.gainDb + (1.0f - gainSmooth) * target;
@@ -162,7 +199,17 @@ void InnocenziSootheProcessor::processBlock (juce::AudioBuffer<float>& buffer, j
             }
         }
     }
-    if (mix < 0.999f)
+    if (delta)
+    {
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            float* wet = buffer.getWritePointer (ch);
+            const float* d = dry.getReadPointer (ch);
+            for (int n = 0; n < numSamples; ++n)
+                wet[n] = (d[n] - wet[n]) * 2.0f;   // listen to what is removed
+        }
+    }
+    else if (mix < 0.999f)
         for (int ch = 0; ch < numCh; ++ch)
         {
             float* wet = buffer.getWritePointer (ch);
