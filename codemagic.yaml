@@ -26,9 +26,11 @@ workflows:
         script: |
           mkdir -p dist
           cp -R "$(find build -name 'Innocenzi Voice Strip.component' | head -1)" dist/
-          cp -R "$(find build -name 'Innocenzi Voice Strip.vst3' | head -1)" dist/ || true
+          find build -name '*.vst3' -print
+          cp -R "$(find build -name '*.vst3' | head -1)" dist/
           cp -R "$(find build-midi -name 'Innocenzi Audio to MIDI.component' | head -1)" dist/
-          cp -R "$(find build-midi -name 'Innocenzi Audio to MIDI.vst3' | head -1)" dist/ || true
+          find build-midi -name '*.vst3' -print
+          cp -R "$(find build-midi -name '*.vst3' | head -1)" dist/
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
