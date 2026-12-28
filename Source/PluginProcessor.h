@@ -43,7 +43,7 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
+    float param (const char* id) const { auto* v = apvts.getRawParameterValue (id); return v != nullptr ? v->load() : 0.0f; }
 
     struct Biquad
     {
@@ -72,6 +72,10 @@ private:
     float deessEnv = 0.0f;
     float limiterGain = 1.0f;
     float satLp[2] = { 0.0f, 0.0f };
+    // Harmonic-model state: Neve input-transformer LF saturation, LA-2A tube HF softening
+    float neveLf[2] = { 0.0f, 0.0f };
+    float laTubeLp[2] = { 0.0f, 0.0f };
+    float soloLp[2] = { 0.0f, 0.0f };
     float vuEnv = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziVoiceStripAudioProcessor)

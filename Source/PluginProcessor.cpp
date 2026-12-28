@@ -4,6 +4,16 @@
 
 static float dbToGain (float db) { return std::pow (10.0f, db / 20.0f); }
 static float gainToDb (float g) { return 20.0f * std::log10 (juce::jmax (g, 1.0e-6f)); }
+// Asymmetric soft clipper: bias shifts the curve so even harmonics (2nd, 4th)
+// appear alongside odd ones, like a single-ended class-A / tube stage.
+// bias = 0 gives a symmetric curve (odd harmonics only, push-pull / FET-ish).
+static float asymTanh (float x, float drive, float bias)
+{
+    float norm = std::tanh (drive * (1.0f + bias)) - std::tanh (drive * bias);
+    if (norm < 0.001f) norm = 0.001f;
+    return (std::tanh (drive * (x + bias)) - std::tanh (drive * bias)) / norm;
+}
+
 static float coeffForMs (float ms, double sr)
 {
     return std::exp (-1.0f / juce::jmax (1.0f, ms * 0.001f * (float) sr));
@@ -72,6 +82,10 @@ InnocenziVoiceStripAudioProcessor::createLayout()
     };
 
     // Neve-style EQ section (with input, HPF and preamp drive)
+    // Universal Audio Solo/610 tube preamp (before the EQ)
+    add ("soloGain",  "Solo/610 Gain",      R (0, 100, 0.1f), 35);
+    add ("soloLevel", "Solo/610 Level dB",  R (-24, 12, 0.1f), 0);
+    add ("soloZ",     "Solo/610 Impedance", R (0, 100, 0.1f), 50);
     add ("input",    "Input dB",       R (-24, 24, 0.1f), 0);
     add ("hpf",      "High Pass Hz",   R (20, 300, 1.0f, 0.4f), 80);
     add ("lowFreq",  "Low Freq Hz",    R (35, 300, 1.0f, 0.4f), 110);
@@ -99,6 +113,11 @@ InnocenziVoiceStripAudioProcessor::createLayout()
     add ("deess",    "De-Esser Amount", R (0, 100, 0.1f), 40);
     add ("deessFreq","De-Esser Freq Hz",R (4000, 10000, 10.0f, 0.5f), 6500);
     add ("deessRange","De-Esser Range dB", R (0, 18, 0.1f), 8);
+
+    // Saturator
+    add ("satDrive", "Saturator Drive", R (0, 100, 0.1f), 12);
+    add ("satTone",  "Saturator Tone",  R (-100, 100, 0.1f), 0);
+    add ("satMix",   "Saturator Mix",   R (0, 100, 0.1f), 70);
 
     // Limiter
     add ("limIn",    "Limiter Input dB", R (-12, 24, 0.1f), 0);
@@ -200,13 +219,52 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             x[ch] = buffer.getSample (ch, i) * inGain;
         if (numCh == 1) x[1] = x[0];
 
+        // ---- Universal Audio Solo/610 tube preamp ----
+        // 12AX7 + 12AT7 all-tube path with input transformer: Gain pushes
+        // the first tube stage (even-harmonic warmth, soft breakup when
+        // cranked), Level is the output attenuator, Impedance loads the
+        // source: low Z darkens and thickens, high Z opens the top end.
+        {
+            float gAmt = param ("soloGain") / 100.0f;
+            float zAmt = param ("soloZ") / 100.0f;
+            float tubeK = 0.45f + gAmt * 2.6f;
+            float preGain = 0.55f + gAmt * 1.9f;
+            float outGain = dbToGain (param ("soloLevel")) * (1.15f - gAmt * 0.45f);
+            float lpC = coeffForMs (0.006f + (1.0f - zAmt) * 0.030f, sampleRate);
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                float s = x[ch] * preGain;
+                // first triode: gentle asymmetric warmth
+                s = asymTanh (s, tubeK, 0.13f);
+                // second stage (12AT7 driver): firmer, a touch more odd
+                s = asymTanh (s, 0.5f + gAmt * 1.1f, 0.05f);
+                // impedance loading: low-pass whose corner follows Z
+                soloLp[ch] = lpC * soloLp[ch] + (1.0f - lpC) * s;
+                float loaded = s * (0.55f + zAmt * 0.45f)
+                             + soloLp[ch] * (0.45f - zAmt * 0.45f);
+                x[ch] = loaded * outGain;
+            }
+        }
+
         // Neve EQ + preamp colour
         for (int ch = 0; ch < 2; ++ch)
         {
             float s = x[ch];
             for (int f = 0; f < 4; ++f) s = filters[ch][f].process (s);
-            float sat = std::tanh (s * driveGain) / std::tanh (driveGain * 0.65f + 0.35f);
-            x[ch] = s * (1.0f - drive * 0.65f) + sat * drive * 0.65f;
+            // Neve 1073 colour: input transformer + BA283 class-A stage.
+            // Predominantly 2nd harmonic with 3rd rising as you push it, and
+            // the transformer saturates low frequencies first (core flux),
+            // so the LF band is driven harder than the rest.
+            float lfCoeff = coeffForMs (0.65f, sampleRate); // ~245 Hz split
+            neveLf[ch] = lfCoeff * neveLf[ch] + (1.0f - lfCoeff) * s;
+            float hf = s - neveLf[ch];
+            float k = 0.6f + drive * 3.2f;                  // Drive knob = preamp push
+            float bias = 0.10f + drive * 0.10f;             // class-A asymmetry -> 2nd harmonic
+            float lfSat = asymTanh (neveLf[ch] * (1.0f + drive * 1.6f), k * 1.35f, bias);
+            float hfSat = asymTanh (hf, k, bias * 0.7f);
+            float coloured = lfSat * 0.92f + hfSat;
+            float mixAmt = 0.25f + drive * 0.65f;           // always a little iron in the path
+            x[ch] = s * (1.0f - mixAmt) + coloured * mixAmt;
             x[ch] *= fetInGain;
         }
 
@@ -223,8 +281,17 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         for (int ch = 0; ch < 2; ++ch)
         {
             float s = x[ch] * gain1176;
-            if (allButtons) // extra grit when slamming it
-                s = std::tanh (s * 1.6f) * 0.85f;
+            // 1176 colour: the FET gain cell distorts more the harder it
+            // works (distortion tracks gain reduction and fast attacks),
+            // mostly odd harmonics with a little 2nd from the output
+            // transformer. ALL-buttons pushes the bias off and grits up.
+            float grDbNow = -gainToDb (gain1176);
+            float fetAmt = juce::jlimit (0.0f, 1.0f, grDbNow / 14.0f);
+            float fetDrive = 0.35f + fetAmt * 1.5f + (allButtons ? 0.9f : 0.0f);
+            float fetBias = allButtons ? 0.16f : 0.045f;
+            float fetSat = asymTanh (s, fetDrive, fetBias);
+            float fetMix = 0.18f + fetAmt * 0.55f + (allButtons ? 0.25f : 0.0f);
+            s = s * (1.0f - fetMix) + fetSat * fetMix;
             x[ch] = s * fetOutGain;
         }
 
@@ -253,7 +320,21 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         float laGc = coeffForMs (laTarget < gainLa ? 10.0f : 120.0f, sampleRate);
         gainLa = laGc * gainLa + (1 - laGc) * laTarget;
         minLa = juce::jmin (minLa, gainLa);
-        for (int ch = 0; ch < 2; ++ch) x[ch] *= gainLa * laGainMakeup;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            float s = x[ch] * gainLa * laGainMakeup;
+            // Teletronix LA-2A colour: 12AX7 input + 6AQ5 output tube
+            // makeup stage. Warm even-harmonic glow that grows with level,
+            // gentle HF softening, very soft knee into saturation.
+            float tubeDrive = 0.55f + laPeak * 0.9f
+                            + juce::jlimit (0.0f, 0.6f, (param ("laGain") - 10.0f) * 0.03f);
+            float tubeSat = asymTanh (s, tubeDrive, 0.11f);
+            float tubeMix = 0.30f + laPeak * 0.35f;
+            s = s * (1.0f - tubeMix) + tubeSat * tubeMix;
+            float lpC = coeffForMs (0.012f, sampleRate); // soft top end
+            laTubeLp[ch] = lpC * laTubeLp[ch] + (1.0f - lpC) * s;
+            x[ch] = s * 0.82f + laTubeLp[ch] * 0.18f;
+        }
 
         // ---- De-esser ----
         float band[2], bandMono = 0.0f;
