@@ -89,6 +89,29 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
                                 juce::Colour (0xff232b34), 0, 1180, false);
     g.setGradientFill (panel);
     g.fillRect (bounds);
+    // raised panel bevel: light top/left, shade bottom/right
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawRoundedRectangle (bounds.reduced (3).toFloat(), 10.0f, 2.5f);
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.drawRoundedRectangle (bounds.reduced (7).toFloat(), 9.0f, 3.0f);
+    // knob drop shadows + extruded side walls (3D depth under sliders)
+    for (auto& k : knobs)
+    {
+        float cx = (float) k->x, cy = (float) k->y, r = (float) k->r;
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillEllipse (cx - r + 3, cy - r + 10, r * 2, r * 2);
+        for (int i = 6; i >= 1; --i)
+        {
+            g.setColour (juce::Colour (0xff1e2026));
+            g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
+        }
+        juce::ColourGradient dome (k->colour.brighter (0.45f), cx - r * 0.4f, cy - r * 0.6f,
+                                   k->colour.darker (0.55f), cx + r * 0.5f, cy + r * 0.7f, false);
+        g.setGradientFill (dome);
+        g.fillEllipse (cx - r + 7, cy - r + 7, (r - 7) * 2, (r - 7) * 2);
+        g.setColour (juce::Colours::white.withAlpha (0.30f));
+        g.fillEllipse (cx - r * 0.5f, cy - r + 12, r * 0.85f, r * 0.4f);
+    }
     // corner screws
     for (auto pt : { juce::Point<int>(26,26), {314,26}, {26,1154}, {314,1154} })
     {
