@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include "PanelHyper.h"
+#include <cmath>
 
 static const char* noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
@@ -23,7 +25,9 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
         knob->label.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
         knob->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, knob->slider);
+        knob->slider.setAlpha (0.0f);
         addAndMakeVisible (knob->slider);
+        knob->label.setVisible (false);
         addAndMakeVisible (knob->label);
         knobs.push_back (std::move (knob));
     }
@@ -63,67 +67,55 @@ InnocenziAudioToMidiEditor::~InnocenziAudioToMidiEditor() { stopTimer(); }
 
 void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff17181a));
-    g.setColour (juce::Colour (0xff26282c));
-    g.fillRoundedRectangle (getLocalBounds().reduced (8).toFloat(), 14.0f);
-    g.setColour (juce::Colour (0xff3d4046));
-    g.drawRoundedRectangle (getLocalBounds().reduced (8).toFloat(), 14.0f, 1.5f);
-
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 40.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("Innocenzi", 28, 14, 300, 50, juce::Justification::centredLeft);
-    g.setColour (juce::Colour (0xffc08a4e));
-    g.setFont (juce::Font (22.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("Audio to MIDI  v3", 30, 62, 300, 30, juce::Justification::centredLeft);
-
-    // big note display
-    auto display = juce::Rectangle<float> (400, 18, 330, 92);
-    g.setColour (juce::Colour (0xffede8dc));
-    g.fillRoundedRectangle (display, 10.0f);
-    g.setColour (juce::Colour (0xff3d4046));
-    g.drawRoundedRectangle (display, 10.0f, 2.0f);
+    static juce::Image bg = []
+    {
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
+        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+    }();
+    if (bg.isValid())
+        g.drawImage (bg, getLocalBounds().toFloat(), juce::RectanglePlacement::fillDestination);
+    else
+        g.fillAll (juce::Colour (0xff17181a));
+    // live note over the amber display
     int note = processor.currentNote.load();
-    g.setColour (juce::Colour (0xff2a2a28));
-    g.setFont (juce::Font (44.0f, juce::Font::bold));
+    float freq = processor.currentFreq.load();
+    g.setColour (juce::Colour (0xcc1a0d02));
+    g.fillRoundedRectangle (juce::Rectangle<float> (438, 128, 150, 118), 8.0f);
+    g.setColour (juce::Colour (0xffffa028));
+    g.setFont (juce::Font (52.0f, juce::Font::bold));
     juce::String text = note >= 0
         ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1)
         : "--";
-    g.drawText (text, display.toNearestInt(), juce::Justification::centred);
-    g.setFont (juce::Font (14.0f));
-    float freq = processor.currentFreq.load();
+    g.drawText (text, 438, 132, 150, 62, juce::Justification::centred);
+    g.setFont (juce::Font (17.0f, juce::Font::bold));
     g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
-                display.toNearestInt().removeFromBottom (24), juce::Justification::centred);
-
-    // level meter
-    auto meter = juce::Rectangle<int> (28, 118, 704, 16);
-    g.setColour (juce::Colour (0xff1e2023));
-    g.fillRoundedRectangle (meter.toFloat(), 6.0f);
-    float db = processor.currentLevelDb.load();
-    float frac = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
-    g.setColour (db > -6.0f ? juce::Colour (0xffb5453a) : juce::Colour (0xffc08a4e));
-    g.fillRoundedRectangle (meter.withWidth ((int) (meter.getWidth() * frac)).toFloat(), 6.0f);
-
-    g.setColour (juce::Colour (0xffe8e6e1));
-    g.setFont (juce::Font (16.0f, juce::Font::bold));
-    g.drawText ("Note registrate: " + juce::String (processor.noteCount.load()),
-                28, 146, 400, 24, juce::Justification::centredLeft);
-    g.setColour (juce::Colour (0xffa7a49c));
-    g.setFont (juce::Font (13.0f));
-    g.drawText ("Canta o suona sulla traccia, poi Esporta MIDI e trascina il file su una traccia strumento in Logic.",
-                28, 170, 704, 22, juce::Justification::centredLeft);
+                438, 196, 150, 24, juce::Justification::centred);
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    g.drawText ("Note: " + juce::String (processor.noteCount.load()),
+                438, 220, 150, 22, juce::Justification::centred);
+    // pointer lines over photographed knobs
+    for (auto& knob : knobs)
+    {
+        auto b = knob->slider.getBounds().toFloat();
+        float cx = b.getCentreX(), cy = b.getCentreY();
+        float r = 26.0f;
+        double norm = knob->slider.valueToProportionOfLength (knob->slider.getValue());
+        float ang = juce::MathConstants<float>::pi * 0.75f
+                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+        g.setColour (juce::Colours::white);
+        g.drawLine (cx + r*0.35f*std::cos(ang), cy + r*0.35f*std::sin(ang),
+                    cx + r*std::cos(ang), cy + r*std::sin(ang), 4.0f);
+    }
 }
 
 void InnocenziAudioToMidiEditor::resized()
 {
-    int x = 28;
-    for (auto& knob : knobs)
-    {
-        knob->label.setBounds (x, 206, 108, 20);
-        knob->slider.setBounds (x, 228, 108, 108);
-        x += 118;
-    }
-    bpmLabel.setBounds (28, 356, 90, 24);
-    bpmSlider.setBounds (118, 356, 240, 24);
-    exportButton.setBounds (420, 350, 150, 36);
-    clearButton.setBounds (582, 350, 150, 36);
+    const int pos[6][2] = { {135,140}, {55,140}, {215,140}, {215,212}, {610,140}, {695,140} };
+    for (int i = 0; i < (int) knobs.size() && i < 6; ++i)
+        knobs[(size_t)i]->slider.setBounds (pos[i][0]-34, pos[i][1]-34, 68, 68);
+    bpmLabel.setBounds (28, 392, 90, 24);
+    bpmSlider.setBounds (118, 392, 200, 24);
+    exportButton.setBounds (420, 388, 150, 36);
+    clearButton.setBounds (582, 388, 150, 36);
 }
