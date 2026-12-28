@@ -110,8 +110,8 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
     {
         // Neve-style coloured knobs from Simone's photo (EQ section):
         // silver skirt disc, coloured body, pointer fin with white line.
-        static const juce::uint32 neveColours[] = { 0xff232a6b, 0xff7a1f2b,
-                                                    0xff9a968f, 0xff1c1c1e };
+        static const juce::uint32 neveColours[] = { 0xff1f7fc4, 0xff9a9a9a,
+                                                    0xff1f7fc4, 0xff232323 };
         juce::Colour col (neveColours[knobIdx % 4]);
         for (int i = 0; i <= 20; ++i)
         {
@@ -308,7 +308,10 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
     presetGrunge.onClick   = [this] { applyPreset (1); };
     presetIntimate.onClick = [this] { applyPreset (2); };
 
-    setSize (1650, 660);
+    setResizable (true, true);
+    setResizeLimits (825, 330, 2475, 990);
+    getConstrainer()->setFixedAspectRatio (1650.0 / 660.0);
+    setSize (1238, 495); // opens at 75% so it fits the screen; drag corner to zoom
     startTimerHz (20);
 }
 
@@ -399,6 +402,7 @@ static void drawLedMeter (juce::Graphics& g, juce::Rectangle<float> bounds,
 
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale (1650.0f / 1650.0f));
     // Warm analog panel
     g.fillAll (juce::Colour (0xff101112));
     // Black brushed chassis texture chosen by Simone
@@ -407,35 +411,35 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         {
             juce::MemoryOutputStream mos;
             juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
-            return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
         }();
         if (chassisImg.isValid())
         {
             juce::Graphics::ScopedSaveState save (g);
             juce::Path clip;
-            clip.addRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
+            clip.addRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
             g.reduceClipRegion (clip);
-            g.drawImage (chassisImg, getLocalBounds().toFloat(),
+            g.drawImage (chassisImg, juce::Rectangle<int> (0, 0, 1650, 660).toFloat(),
                          juce::RectanglePlacement::fillDestination);
         }
     }
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillRoundedRectangle (getLocalBounds().reduced (4).translated (0, 6).toFloat(), 16.0f);
+    g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (4).translated (0, 6).toFloat(), 16.0f);
     juce::ColourGradient chassis (juce::Colour (0x33222428), 0, 0,
-                                  juce::Colour (0x5517181a), 0, (float) getHeight(), false);
+                                  juce::Colour (0x5517181a), 0, 660.0f, false);
     g.setGradientFill (chassis);
-    g.fillRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f);
+    g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
     g.setColour (juce::Colours::white.withAlpha (0.16f));
-    g.drawRoundedRectangle (getLocalBounds().reduced (7).toFloat(), 13.0f, 2.0f);
+    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (7).toFloat(), 13.0f, 2.0f);
     g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawRoundedRectangle (getLocalBounds().reduced (10).toFloat(), 11.0f, 3.0f);
+    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (10).toFloat(), 11.0f, 3.0f);
     g.setColour (juce::Colour (0xff3d4046));
-    g.drawRoundedRectangle (getLocalBounds().reduced (6).toFloat(), 14.0f, 1.5f);
+    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f, 1.5f);
 
     // Corner screws
-    for (auto p : { juce::Point<int> (26, 26), { getWidth() - 26, 26 },
-                    { 26, getHeight() - 26 }, { getWidth() - 26, getHeight() - 26 } })
+    for (auto p : { juce::Point<int> (26, 26), { 1650 - 26, 26 },
+                    { 26, 660 - 26 }, { 1650 - 26, 660 - 26 } })
     {
         g.setColour (juce::Colours::black.withAlpha (0.6f));
         g.fillEllipse ((float) p.x - 8, (float) p.y - 5, 16, 16);
@@ -453,7 +457,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         {
             juce::MemoryOutputStream mos;
             juce::Base64::convertFromBase64 (mos, logoInnocenziBase64);
-            return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
         }();
         if (logoImg.isValid())
             g.drawImage (logoImg, juce::Rectangle<float> (34.0f, 0.0f, 330.0f,
@@ -484,12 +488,12 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         float targetDb = processor.outputDb.load();
         vuDisplayDb += (targetDb - vuDisplayDb) * (targetDb > vuDisplayDb ? 0.45f : 0.12f);
         float frac = juce::jlimit (0.0f, 1.0f, (vuDisplayDb + 20.0f) / 23.0f);
-        drawLedMeter (g, juce::Rectangle<float> ((float) getWidth() * 0.5f - 170.0f,
+        drawLedMeter (g, juce::Rectangle<float> (1650.0f * 0.5f - 170.0f,
                                                  28.0f, 340.0f, 92.0f),
                       frac, "VU", 28);
     }
 
-    auto area = getLocalBounds().reduced (16);
+    auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
     area.removeFromTop (124);
     area.removeFromBottom (52);
     static const juce::uint32 accents[] = { 0xff8c6d1f, 0xff3b2113, 0xff3d4046, 0xffcfc5b0,
@@ -506,7 +510,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             struct PanelPalette { juce::uint32 top, mid, bottom, header; };
             static const PanelPalette palettes[] = {
                 { 0xffd8cdb6, 0xffc9b995, 0xffa8946f, 0xff2e2a26 }, // Solo/610 cream
-                { 0xff8a7f72, 0xff6f655a, 0xff554c43, 0xff2e2a26 }, // EQ warm grey
+                { 0xff1d3a5f, 0xff16294a, 0xff0e1c33, 0xff0a1526 }, // EQ Neve 88R deep blue
                 { 0xff6e7278, 0xff54585e, 0xff3e4247, 0xff232629 }, // 1176 cool graphite
                 { 0xff9a958a, 0xff7e7a70, 0xff625f56, 0xff33312c }, // LA-2A light warm
                 { 0xff6d7683, 0xff555e6b, 0xff404854, 0xff262c35 }, // de-esser blue-grey
@@ -527,48 +531,48 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, silverSoloBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image wood = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, eqWoodBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image purple = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, purple1176Base64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image white = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, whiteLa2aBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image blue = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, blueDeesserBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image red = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, redSaturatorBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 static juce::Image gold = []
                 {
                     juce::MemoryOutputStream mos;
                     juce::Base64::convertFromBase64 (mos, goldLimiterBase64);
-                    return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
                 }();
                 const juce::Image& bgImage = sIdx == 0 ? silver : sIdx == 1 ? wood : sIdx == 2 ? purple
                                            : sIdx == 3 ? white : sIdx == 4 ? blue
                                            : sIdx == 5 ? red : gold;
-                if (bgImage.isValid())
+                if (sIdx != 1 && bgImage.isValid()) // EQ: painted 88R blue panel, no photo
                 {
                     juce::Graphics::ScopedSaveState save (g);
                     juce::Path clip;
@@ -605,7 +609,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             {
                 juce::MemoryOutputStream mos;
                 juce::Base64::convertFromBase64 (mos, goldFrameBase64);
-                return juce::ImageCache::getFromMemory (mos.getData(), mos.getDataSize());
+                return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
             }();
             if (frameImg.isValid())
                 g.drawImage (frameImg, secF, juce::RectanglePlacement::fillDestination);
@@ -702,8 +706,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         juce::Random rng (7);
         for (int i = 0; i < 90; ++i)
         {
-            float x = rng.nextFloat() * (float) getWidth();
-            float y = rng.nextFloat() * (float) getHeight();
+            float x = rng.nextFloat() * 1650.0f;
+            float y = rng.nextFloat() * 660.0f;
             float r = 30.0f + rng.nextFloat() * 140.0f;
             auto col = rng.nextBool() ? juce::Colour (0xff785528)
                                       : juce::Colour (0xff3c2d1e);
@@ -712,8 +716,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         }
         for (int i = 0; i < 260; ++i)
         {
-            float x = rng.nextFloat() * (float) getWidth();
-            float y = rng.nextFloat() * (float) getHeight();
+            float x = rng.nextFloat() * 1650.0f;
+            float y = rng.nextFloat() * 660.0f;
             float len = 8.0f + rng.nextFloat() * 82.0f;
             float ang = rng.nextFloat() * juce::MathConstants<float>::twoPi;
             bool light = rng.nextFloat() < 0.6f;
@@ -724,8 +728,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         }
         for (int i = 0; i < 2600; ++i)
         {
-            float x = rng.nextFloat() * (float) getWidth();
-            float y = rng.nextFloat() * (float) getHeight();
+            float x = rng.nextFloat() * 1650.0f;
+            float y = rng.nextFloat() * 660.0f;
             float r = 0.5f + rng.nextFloat() * 1.7f;
             bool light = rng.nextFloat() < 0.55f;
             g.setColour ((light ? juce::Colour (0xffebe1cd)
@@ -736,7 +740,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         // clear lacquer: diagonal gloss sheen over the whole face
         for (int band = 0; band < 2; ++band)
         {
-            float baseX = band == 0 ? -80.0f : (float) getWidth() * 0.55f;
+            float baseX = band == 0 ? -80.0f : 1650.0f * 0.55f;
             float peak = band == 0 ? 0.20f : 0.11f;
             for (int i = 0; i < 90; ++i)
             {
@@ -744,26 +748,27 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                 float alpha = peak * (1.0f - std::abs (t - 0.5f) * 2.0f);
                 float x = baseX + t * 620.0f;
                 g.setColour (juce::Colours::white.withAlpha (alpha));
-                g.drawLine (x, (float) getHeight(), x + 420.0f, 0.0f, 9.0f);
+                g.drawLine (x, 660.0f, x + 420.0f, 0.0f, 9.0f);
             }
         }
         g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.drawRoundedRectangle (getLocalBounds().reduced (8).toFloat(), 13.0f, 2.0f);
+        g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (8).toFloat(), 13.0f, 2.0f);
         g.setColour (juce::Colours::white.withAlpha (0.28f));
-        g.drawLine (30.0f, 14.0f, (float) getWidth() - 30.0f, 14.0f, 3.0f);
+        g.drawLine (30.0f, 14.0f, 1650.0f - 30.0f, 14.0f, 3.0f);
         // vignette: darken the edges
         juce::ColourGradient vig (juce::Colours::transparentBlack,
-                                  (float) getWidth() * 0.5f, (float) getHeight() * 0.5f,
+                                  1650.0f * 0.5f, 660.0f * 0.5f,
                                   juce::Colour (0xaa120c07),
-                                  (float) getWidth(), (float) getHeight(), true);
+                                  1650.0f, 660.0f, true);
         g.setGradientFill (vig);
-        g.fillRect (getLocalBounds());
+        g.fillRect (juce::Rectangle<int> (0, 0, 1650, 660));
     }
 }
 
 void InnocenziVoiceStripAudioProcessorEditor::resized()
 {
-    auto area = getLocalBounds().reduced (16);
+    setTransform (juce::AffineTransform::scale ((float) getWidth() / 1650.0f));
+    auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
     auto top = area.removeFromTop (124);
     vuBounds = juce::Rectangle<int> (top.getCentreX() - 170, top.getY() + 4, 340, 112);
     presetClean.setBounds (top.removeFromRight (110).reduced (4, 38));
