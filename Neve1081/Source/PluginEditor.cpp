@@ -109,19 +109,25 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     for (auto& k : knobs)
     {
         float cx = (float) k->x, cy = (float) k->y, r = (float) k->r;
+        g.setColour (juce::Colours::black.withAlpha (0.75f));
+        g.fillEllipse (cx - r + 5, cy - r + 17, r * 2 + 2, r * 2 + 2);
         g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillEllipse (cx - r + 3, cy - r + 10, r * 2, r * 2);
-        for (int i = 6; i >= 1; --i)
+        g.fillEllipse (cx - r + 2, cy - r + 11, r * 2, r * 2);
+        for (int i = 13; i >= 1; --i)
         {
             g.setColour (juce::Colour (0xff1e2026));
             g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
         }
-        juce::ColourGradient dome (k->colour.brighter (0.45f), cx - r * 0.4f, cy - r * 0.6f,
-                                   k->colour.darker (0.55f), cx + r * 0.5f, cy + r * 0.7f, false);
+        juce::ColourGradient dome (k->colour.brighter (0.75f), cx - r * 0.4f, cy - r * 0.6f,
+                                   k->colour.darker (0.8f), cx + r * 0.5f, cy + r * 0.7f, false);
         g.setGradientFill (dome);
         g.fillEllipse (cx - r + 7, cy - r + 7, (r - 7) * 2, (r - 7) * 2);
-        g.setColour (juce::Colours::white.withAlpha (0.30f));
-        g.fillEllipse (cx - r * 0.5f, cy - r + 12, r * 0.85f, r * 0.4f);
+        g.setColour (juce::Colours::white.withAlpha (0.45f));
+        g.fillEllipse (cx - r * 0.5f, cy - r + 10, r * 0.85f, r * 0.4f);
+        g.setColour (juce::Colours::white.withAlpha (0.55f));
+        g.drawEllipse (cx - r + 3, cy - r + 3, (r - 3) * 2, (r - 3) * 2, 3.0f);
+        g.setColour (juce::Colours::black.withAlpha (0.5f));
+        g.drawEllipse (cx - r + 1, cy - r + 8, (r - 1) * 2, (r - 1) * 2, 3.0f);
     }
     // corner screws
     for (auto pt : { juce::Point<int>(26,26), {314,26}, {26,1154}, {314,1154} })
