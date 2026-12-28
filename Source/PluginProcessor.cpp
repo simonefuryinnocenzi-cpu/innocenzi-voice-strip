@@ -275,8 +275,9 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
 
         for (int ch = 0; ch < 2; ++ch) x[ch] *= fetInGain;
         // ---- 1176 FET ----
+        float level = 0.0f;
         if (param ("in2") > 0.5f) {
-        float level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
+        level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
         float c = level > env1176 ? fetAttC : fetRelC;
         env1176 = c * env1176 + (1 - c) * level;
         float overDb = gainToDb (env1176) - fetThrDb;
