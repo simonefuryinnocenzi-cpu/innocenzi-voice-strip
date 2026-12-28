@@ -50,6 +50,7 @@ private:
     int silenceCount = 0;
     double sampleCounter = 0.0;
     double activeStartSec = 0.0;
+    double lastPlayheadSec = -1.0;
     int activeVelocity = 100;
     float detectPitchYin (const std::vector<float>& buf, float minFreq, float maxFreq, float& confidence);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziAudioToMidiProcessor)

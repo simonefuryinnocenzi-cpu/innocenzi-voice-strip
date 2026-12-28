@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <algorithm>
 #include "PluginEditor.h"
 #include <cmath>
 
@@ -135,7 +136,30 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         return;
     sinceAnalysis = 0;
 
-    const double nowSec = sampleCounter / sr;
+    // Timeline from the DAW playhead when available, so notes land at
+    // their real position in the song. A jump backwards (loop restart or
+    // pressing play from the top) starts a fresh take instead of stacking
+    // the new pass on top of the old one like a chord.
+    double nowSec = sampleCounter / sr;
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+        {
+            if (auto t = pos->getTimeInSeconds())
+            {
+                nowSec = *t;
+                if (lastPlayheadSec >= 0.0 && nowSec < lastPlayheadSec - 0.5)
+                {
+                    const juce::ScopedLock lock (recordLock);
+                    recorded.clear();
+                    noteCount.store (0);
+                    activeNote = -1;
+                    currentNote.store (-1);
+                }
+                lastPlayheadSec = nowSec;
+            }
+        }
+    }
     auto endNote = [&] (int offset)
     {
         if (activeNote >= 0)
@@ -212,12 +236,35 @@ bool InnocenziAudioToMidiProcessor::exportMidiFile (const juce::File& file, doub
     {
         const juce::ScopedLock lock (recordLock);
         const double secPerBeat = 60.0 / juce::jmax (20.0, bpm);
-        for (auto& n : recorded)
+        // Clean-up so the export reads as one melodic line, not a stack:
+        // sort by start, drop spurious blips, merge same-pitch notes
+        // separated by tiny gaps, truncate overlaps (monophonic).
+        auto notes = recorded;
+        std::sort (notes.begin(), notes.end(),
+                   [] (const DetectedNote& a, const DetectedNote& b)
+                   { return a.startSec < b.startSec; });
+        std::vector<DetectedNote> clean;
+        for (auto& n : notes)
+        {
+            if (n.endSec - n.startSec < 0.045)
+                continue; // spurious blip
+            if (! clean.empty() && clean.back().note == n.note
+                && n.startSec - clean.back().endSec < 0.09)
+            {
+                clean.back().endSec = juce::jmax (clean.back().endSec, n.endSec);
+                continue;
+            }
+            if (! clean.empty() && clean.back().endSec > n.startSec)
+                clean.back().endSec = n.startSec; // monophonic: previous note ends here
+            clean.push_back (n);
+        }
+        double firstSec = clean.empty() ? 0.0 : clean.front().startSec;
+        for (auto& n : clean)
         {
             seq.addEvent (juce::MidiMessage::noteOn (1, n.note, (juce::uint8) n.velocity),
-                          n.startSec / secPerBeat);
+                          (n.startSec - firstSec) / secPerBeat);
             seq.addEvent (juce::MidiMessage::noteOff (1, n.note),
-                          juce::jmax (n.startSec + 0.05, n.endSec) / secPerBeat);
+                          (juce::jmax (n.startSec + 0.05, n.endSec) - firstSec) / secPerBeat);
         }
     }
     seq.updateMatchedPairs();
