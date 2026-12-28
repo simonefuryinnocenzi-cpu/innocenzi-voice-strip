@@ -136,18 +136,19 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         return;
     sinceAnalysis = 0;
 
-    // Timeline from the DAW playhead when available, so notes land at
-    // their real position in the song. A jump backwards (loop restart or
-    // pressing play from the top) starts a fresh take instead of stacking
-    // the new pass on top of the old one like a chord.
+    // Timeline: prefer the DAW playhead PPQ position (Logic's AU
+    // time-in-seconds can sit at zero, which stacked every note at bar 1).
+    // A jump backwards (loop restart / play from the top) starts a fresh
+    // take instead of piling the new pass onto the old one.
     double nowSec = sampleCounter / sr;
     if (auto* ph = getPlayHead())
     {
         if (auto pos = ph->getPosition())
         {
-            if (auto t = pos->getTimeInSeconds())
+            double bpmNow = pos->getBpm().hasValue() ? *pos->getBpm() : 120.0;
+            if (auto ppq = pos->getPpqPosition())
             {
-                nowSec = *t;
+                nowSec = *ppq * 60.0 / juce::jmax (20.0, bpmNow);
                 if (lastPlayheadSec >= 0.0 && nowSec < lastPlayheadSec - 0.5)
                 {
                     const juce::ScopedLock lock (recordLock);
@@ -157,6 +158,11 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
                     currentNote.store (-1);
                 }
                 lastPlayheadSec = nowSec;
+            }
+            else if (auto t = pos->getTimeInSeconds())
+            {
+                if (*t > 0.0)
+                    nowSec = *t;
             }
         }
     }
