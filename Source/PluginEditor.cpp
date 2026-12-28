@@ -286,7 +286,9 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->label.setMinimumHorizontalScale (0.65f);
         knob->label.setColour (juce::Label::textColourId,
                                (def.section == 0 || def.section == 3 || def.section == 6) ? juce::Colour (0xff2a2a28) : juce::Colours::white);
+        knob->slider.setAlpha (0.0f);
         addAndMakeVisible (knob->slider);
+        knob->label.setVisible (false);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
             juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -431,6 +433,23 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                          juce::RectanglePlacement::fillDestination);
         }
     }
+    // pointer lines over photographed knobs
+    for (auto& k : knobs)
+    {
+        auto b = k->slider.getBounds().toFloat();
+        float cx = b.getCentreX(), cy = b.getCentreY() - 8.0f;
+        float r = juce::jmin (b.getWidth(), b.getHeight()) * 0.34f;
+        double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
+        float ang = juce::MathConstants<float>::pi * 0.75f
+                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.drawLine (cx + r*0.35f*std::cos(ang)+1.5f, cy + r*0.35f*std::sin(ang)+1.5f,
+                    cx + r*std::cos(ang)+1.5f, cy + r*std::sin(ang)+1.5f, 5.0f);
+        g.setColour (juce::Colours::white);
+        g.drawLine (cx + r*0.35f*std::cos(ang), cy + r*0.35f*std::sin(ang),
+                    cx + r*std::cos(ang), cy + r*std::sin(ang), 4.0f);
+    }
+    return;
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (4).translated (0, 6).toFloat(), 16.0f);
