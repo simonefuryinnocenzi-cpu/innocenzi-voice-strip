@@ -256,12 +256,17 @@ bool InnocenziAudioToMidiProcessor::exportMidiFile (const juce::File& file, doub
         double firstSec = clean.empty() ? 0.0 : clean.front().startSec;
         for (auto& n : clean)
         {
+            // JUCE MidiFile timestamps are in TICKS, not beats:
+            // beats * ticksPerQuarterNote (960). Writing beats directly
+            // squashed every note into the first tick at bar 1.
             seq.addEvent (juce::MidiMessage::noteOn (1, n.note, (juce::uint8) n.velocity),
-                          (n.startSec - firstSec) / secPerBeat);
+                          (n.startSec - firstSec) / secPerBeat * 960.0);
             seq.addEvent (juce::MidiMessage::noteOff (1, n.note),
-                          (juce::jmax (n.startSec + 0.05, n.endSec) - firstSec) / secPerBeat);
+                          (juce::jmax (n.startSec + 0.05, n.endSec) - firstSec) / secPerBeat * 960.0);
         }
     }
+    seq.addEvent (juce::MidiMessage::tempoMetaEvent ((int) (60000000.0 / juce::jmax (20.0, bpm))), 0.0);
+    seq.sort();
     seq.updateMatchedPairs();
     juce::MidiFile midi;
     midi.setTicksPerQuarterNote (960);
