@@ -127,7 +127,6 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         ring[(size_t) ringPos] = mono;
         ringPos = (ringPos + 1) % (int) ring.size();
     }
-    sampleCounter += numSamples;
     currentLevelDb.store (juce::Decibels::gainToDecibels (peak, -60.0f));
 
     sinceAnalysis += numSamples;
@@ -136,36 +135,26 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         return;
     sinceAnalysis = 0;
 
-    // Timeline: prefer the DAW playhead PPQ position (Logic's AU
-    // time-in-seconds can sit at zero, which stacked every note at bar 1).
-    // A jump backwards (loop restart / play from the top) starts a fresh
-    // take instead of piling the new pass onto the old one.
-    double nowSec = sampleCounter / sr;
+    // Timeline from our own sample counter, advanced only while the
+    // transport is playing. Logic does not reliably report playhead
+    // position to an audio effect, which stacked every note at bar 1.
+    // Each press of Play starts a fresh take from zero.
+    bool isPlaying = true;
     if (auto* ph = getPlayHead())
-    {
         if (auto pos = ph->getPosition())
-        {
-            double bpmNow = pos->getBpm().hasValue() ? *pos->getBpm() : 120.0;
-            if (auto ppq = pos->getPpqPosition())
-            {
-                nowSec = *ppq * 60.0 / juce::jmax (20.0, bpmNow);
-                if (lastPlayheadSec >= 0.0 && nowSec < lastPlayheadSec - 0.5)
-                {
-                    const juce::ScopedLock lock (recordLock);
-                    recorded.clear();
-                    noteCount.store (0);
-                    activeNote = -1;
-                    currentNote.store (-1);
-                }
-                lastPlayheadSec = nowSec;
-            }
-            else if (auto t = pos->getTimeInSeconds())
-            {
-                if (*t > 0.0)
-                    nowSec = *t;
-            }
-        }
+            isPlaying = pos->getIsPlaying();
+    if (isPlaying && ! wasPlaying)
+    {
+        const juce::ScopedLock lock (recordLock);
+        recorded.clear();
+        noteCount.store (0);
+        activeNote = -1;
+        currentNote.store (-1);
+        sampleCounter = 0.0;
     }
+    wasPlaying = isPlaying;
+    if (isPlaying) sampleCounter += numSamples;
+    const double nowSec = sampleCounter / sr;
     auto endNote = [&] (int offset)
     {
         if (activeNote >= 0)
