@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "PanelBlue.h"
 #include <cmath>
 
 // Interface modelled on the original 1081 module photo: narrow dark
@@ -89,6 +90,16 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
                                 juce::Colour (0xff232b34), 0, 1180, false);
     g.setGradientFill (panel);
     g.fillRect (bounds);
+    {
+        static juce::Image bg = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, panelBlueBase64);
+            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+        }();
+        if (bg.isValid())
+            g.drawImage (bg, bounds.toFloat(), juce::RectanglePlacement::fillDestination);
+    }
     // raised panel bevel: light top/left, shade bottom/right
     g.setColour (juce::Colours::white.withAlpha (0.35f));
     g.drawRoundedRectangle (bounds.reduced (3).toFloat(), 10.0f, 2.5f);
