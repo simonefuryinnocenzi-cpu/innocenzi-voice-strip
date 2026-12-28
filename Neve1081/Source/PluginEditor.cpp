@@ -1,23 +1,31 @@
 #include "PluginEditor.h"
 #include <cmath>
 
+// Interface modelled on the original 1081 module photo: narrow dark
+// panel, red stepped gain knob with MIC/LINE scale, concentric EQ
+// knobs (outer ring = switched frequency, inner = gain), HI-Q buttons,
+// dark-blue filter knob, square PH / EQ / SOLO buttons at the bottom.
 namespace
 {
-struct Def { const char* id; const char* label; int x, y, r; juce::uint32 colour; bool stepped; };
+struct Def { const char* id; int cx, cy, r; juce::uint32 colour; };
 const Def defs[] = {
-    { "gain",     "GAIN dB",     130, 195, 62, 0xff1f7fc4, true  },
-    { "impedance","IMPEDANCE",   330, 175, 42, 0xff9a9a9a, true  },
-    { "output",   "OUTPUT dB",   450, 175, 42, 0xff232323, false },
-    { "highFreq", "HIGH FREQ",   140, 390, 44, 0xff1f7fc4, true  },
-    { "highGain", "HIGH GAIN",   360, 390, 44, 0xff1f7fc4, false },
-    { "hmFreq",   "HI-MID FREQ", 140, 518, 44, 0xff9a9a9a, true  },
-    { "hmGain",   "HI-MID GAIN", 360, 518, 44, 0xff9a9a9a, false },
-    { "lmFreq",   "LO-MID FREQ", 140, 646, 44, 0xff1f7fc4, true  },
-    { "lmGain",   "LO-MID GAIN", 360, 646, 44, 0xff1f7fc4, false },
-    { "lowFreq",  "LOW FREQ",    140, 774, 44, 0xff232323, true  },
-    { "lowGain",  "LOW GAIN",    360, 774, 44, 0xff232323, false },
-    { "hpFreq",   "HI-PASS",     110, 905, 40, 0xff9a9a9a, true  },
-    { "lpFreq",   "LO-PASS",     260, 905, 40, 0xff1f7fc4, true  },
+    { "gain",     170, 150, 62, 0xffa51923 }, // red gain
+    { "highFreq", 170, 360, 66, 0xffcdd0d4 }, // outer rings light grey
+    { "highGain", 170, 360, 44, 0xff787c82 }, // inner gains grey
+    { "hmFreq",   170, 545, 66, 0xffcdd0d4 },
+    { "hmGain",   170, 545, 44, 0xff787c82 },
+    { "lmFreq",   170, 790, 66, 0xffcdd0d4 },
+    { "lmGain",   170, 790, 44, 0xff787c82 },
+    { "lowFreq",  170, 975, 66, 0xffcdd0d4 },
+    { "lowGain",  170, 975, 44, 0xff1c2a4a }, // dark blue filter-style inner
+};
+struct Scale { int cy; const char* labels[12]; int count; };
+const Scale scales[] = {
+    { 150, {"MIC","-40","-50","-60","-70","-80","-20","-10","0","+10"}, 10 },
+    { 360, {"OFF","15","10","6.8","4.7","3.3","OFF"}, 7 },
+    { 545, {"OFF","1.5","1.8","2.2","2.7","3.3","3.9","4.7","5.6","6.8","8.2"}, 11 },
+    { 790, {"OFF","220","270","330","390","470","560","680","820","1000","1200"}, 11 },
+    { 975, {"OFF","33","56","100","180","330"}, 6 },
 };
 } // namespace
 
@@ -27,19 +35,14 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
     for (auto& def : defs)
     {
         auto k = std::make_unique<Knob>();
-        k->x = def.x; k->y = def.y; k->r = def.r;
+        k->x = def.cx; k->y = def.cy; k->r = def.r;
         k->colour = juce::Colour (def.colour);
         k->slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        k->slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 84, 16);
-        k->slider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
-        k->slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+        k->slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         k->slider.setColour (juce::Slider::rotarySliderFillColourId, k->colour);
-        k->label.setText (def.label, juce::dontSendNotification);
-        k->label.setJustificationType (juce::Justification::centred);
-        k->label.setFont (juce::Font (13.0f, juce::Font::bold));
-        k->label.setColour (juce::Label::textColourId, juce::Colour (0xfff5f2eb));
+        k->slider.setColour (juce::Slider::rotarySliderOutlineColourId,
+                             juce::Colour (0xffa0a4aa));
         addAndMakeVisible (k->slider);
-        addAndMakeVisible (k->label);
         k->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, k->slider);
         knobs.push_back (std::move (k));
@@ -49,78 +52,95 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
                             const char* id)
     {
         b.setButtonText (text);
-        b.setColour (juce::ToggleButton::textColourId, juce::Colours::white);
-        b.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffc0271d));
+        b.setColour (juce::ToggleButton::textColourId, juce::Colour (0xff1e2228));
+        b.setColour (juce::ToggleButton::tickColourId, juce::Colour (0xffa51923));
         addAndMakeVisible (b);
         att = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
             processor.apvts, id, b);
     };
-    setupBtn (phantomBtn, "+48V", phantomAtt, "phantom");
-    setupBtn (hmHiQBtn, "Hi-Q", hmHiQAtt, "hmHiQ");
-    setupBtn (lmHiQBtn, "Hi-Q", lmHiQAtt, "lmHiQ");
-    setupBtn (eqInBtn, "EQ IN", eqInAtt, "eqIn");
+    setupBtn (phantomBtn, "PH", phantomAtt, "phantom");
+    setupBtn (hmHiQBtn, "HI-Q", hmHiQAtt, "hmHiQ");
+    setupBtn (lmHiQBtn, "HI-Q", lmHiQAtt, "lmHiQ");
+    setupBtn (eqInBtn, "EQ", eqInAtt, "eqIn");
     setResizable (true, true);
-    setResizeLimits (260, 490, 780, 1470);
-    getConstrainer()->setFixedAspectRatio (520.0 / 980.0);
-    setSize (390, 735); // opens at 75%
+    setResizeLimits (170, 590, 510, 1770);
+    getConstrainer()->setFixedAspectRatio (340.0 / 1180.0);
+    setSize (255, 885); // opens at 75%
     startTimerHz (15);
 }
 Innocenzi1081Editor::~Innocenzi1081Editor() {}
 
 void Innocenzi1081Editor::resized()
 {
-    setTransform (juce::AffineTransform::scale ((float) getWidth() / 520.0f));
+    setTransform (juce::AffineTransform::scale ((float) getWidth() / 340.0f));
     for (auto& k : knobs)
-    {
-        k->slider.setBounds (k->x - k->r - 8, k->y - k->r - 8,
-                             (k->r + 8) * 2, (k->r + 8) * 2 + 18);
-        k->label.setBounds (k->x - 70, k->y + k->r + 14, 140, 18);
-    }
-    phantomBtn.setBounds (400, 250, 90, 26);
-    hmHiQBtn.setBounds (430, 500, 80, 26);
-    lmHiQBtn.setBounds (430, 628, 80, 26);
-    eqInBtn.setBounds (385, 888, 100, 34);
+        k->slider.setBounds (k->x - k->r - 6, k->y - k->r - 6,
+                             (k->r + 6) * 2, (k->r + 6) * 2);
+    hmHiQBtn.setBounds (105, 655, 62, 33);
+    lmHiQBtn.setBounds (195, 655, 62, 33);
+    phantomBtn.setBounds (95, 1060, 70, 44);
+    eqInBtn.setBounds (95, 1110, 70, 44);
 }
 
 void Innocenzi1081Editor::paint (juce::Graphics& g)
 {
-    auto bounds = juce::Rectangle<int> (0, 0, 520, 980);
-    juce::ColourGradient panel (juce::Colour (0xff263040), 0, 0,
-                                juce::Colour (0xff121a26), 0, 980, false);
+    auto bounds = juce::Rectangle<int> (0, 0, 340, 1180);
+    juce::ColourGradient panel (juce::Colour (0xff343e48), 0, 0,
+                                juce::Colour (0xff232b34), 0, 1180, false);
     g.setGradientFill (panel);
     g.fillRect (bounds);
-    g.setColour (juce::Colour (0xffc9a86a));
-    g.drawRoundedRectangle (bounds.reduced (6).toFloat(), 14.0f, 3.0f);
-    g.setColour (juce::Colour (0xfff5f2eb));
-    g.setFont (juce::Font (30.0f, juce::Font::bold));
-    g.drawText ("INNOCENZI", 28, 18, 260, 38, juce::Justification::centredLeft);
-    g.setFont (juce::Font (46.0f, juce::Font::bold));
-    g.drawText ("1081", 380, 12, 120, 52, juce::Justification::centredRight);
-    g.setColour (juce::Colour (0xffc9a86a));
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
-    g.drawText ("MIC / LINE  -  CLASS A/B", 30, 60, 300, 22, juce::Justification::centredLeft);
-    g.drawLine (24, 300, 496, 300, 2.0f);
-    g.drawLine (24, 852, 496, 852, 2.0f);
-    // knob bodies drawn under the (transparent-track) sliders
-    for (auto& k : knobs)
+    // corner screws
+    for (auto pt : { juce::Point<int>(26,26), {314,26}, {26,1154}, {314,1154} })
     {
-        float cx = (float) k->x, cy = (float) k->y, r = (float) k->r;
-        for (int i = 0; i <= 20; ++i)
-        {
-            float a = juce::degreesToRadians (225.0f - i * 13.5f);
-            g.setColour (juce::Colours::white.withAlpha (0.7f));
-            g.drawLine (cx + std::cos (a) * (r + 8), cy - std::sin (a) * (r + 8),
-                        cx + std::cos (a) * (r + 15), cy - std::sin (a) * (r + 15), 2.0f);
-        }
-        g.setColour (juce::Colour (0xff121214));
-        g.fillEllipse (cx - r, cy - r, r * 2, r * 2);
-        g.setColour (juce::Colour (0xff96989e));
-        g.drawEllipse (cx - r, cy - r, r * 2, r * 2, 3.0f);
-        g.setColour (k->colour);
-        g.fillEllipse (cx - r + 7, cy - r + 7, (r - 7) * 2, (r - 7) * 2);
+        g.setColour (juce::Colour (0xff14161a));
+        g.fillEllipse ((float) pt.x - 9, (float) pt.y - 9, 18, 18);
+        g.setColour (juce::Colour (0xff787d84));
+        g.drawEllipse ((float) pt.x - 9, (float) pt.y - 9, 18, 18, 2.0f);
     }
-    g.setColour (juce::Colour (0xffc9a86a));
-    g.setFont (juce::Font (14.0f, juce::Font::bold));
-    g.drawText ("INNOCENZI 1081 - CHANNEL AMPLIFIER", 0, 948, 520, 20,
-                juce::Justification::centred);
+    // N logo badge
+    g.setColour (juce::Colour (0xffebebe6));
+    g.drawEllipse (34, 40, 36, 36, 3.0f);
+    g.setFont (juce::Font (24.0f, juce::Font::bold));
+    g.drawText ("N", 34, 44, 36, 30, juce::Justification::centred);
+    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.drawText ("dB", 150, 40, 40, 20, juce::Justification::centred);
+    g.drawText ("LINE", 282, 205, 50, 18, juce::Justification::centredLeft);
+    g.drawText ("kHz", 282, 408, 44, 18, juce::Justification::centredLeft);
+    g.drawText ("Hz", 282, 838, 36, 18, juce::Justification::centredLeft);
+    // printed scales with dots
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    for (auto& sc : scales)
+    {
+        float r = sc.cy == 150 ? 62.0f : 66.0f;
+        for (int i = 0; i < sc.count; ++i)
+        {
+            float a = juce::degreesToRadians (
+                225.0f - i * (270.0f / juce::jmax (1, sc.count - 1)));
+            float cx = 170.0f, cy = (float) sc.cy;
+            g.setColour (juce::Colour (0xffebebe6));
+            g.fillEllipse (cx + std::cos (a) * (r + 12) - 3,
+                           cy - std::sin (a) * (r + 12) - 3, 6, 6);
+            g.drawText (sc.labels[i],
+                        (int) (cx + std::cos (a) * (r + 34)) - 26,
+                        (int) (cy - std::sin (a) * (r + 34)) - 10,
+                        52, 20, juce::Justification::centred);
+        }
+    }
+    // square blank + SOLO buttons (decorative, as on the module)
+    for (auto rect : { juce::Rectangle<int>(175,1060,70,44),
+                       juce::Rectangle<int>(175,1110,70,44) })
+    {
+        g.setColour (juce::Colour (0xffe8e8e4));
+        g.fillRoundedRectangle (rect.toFloat(), 4.0f);
+        g.setColour (juce::Colour (0xff5a5f66));
+        g.drawRoundedRectangle (rect.toFloat(), 4.0f, 2.0f);
+    }
+    g.setColour (juce::Colour (0xff1e2228));
+    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.drawText ("SOLO", 175, 1122, 70, 20, juce::Justification::centred);
+    g.setColour (juce::Colour (0xffebebe6));
+    g.setFont (juce::Font (18.0f, juce::Font::bold));
+    g.drawText ("1081", 30, 1128, 60, 22, juce::Justification::centredLeft);
+    g.setFont (juce::Font (13.0f, juce::Font::bold));
+    g.drawText ("INNOCENZI", 120, 1152, 120, 18, juce::Justification::centred);
 }
