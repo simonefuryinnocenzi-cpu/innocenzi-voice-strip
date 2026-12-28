@@ -95,6 +95,52 @@ void InnocenziSootheEditor::paint (juce::Graphics& g)
     g.drawRoundedRectangle (bounds.reduced (6).toFloat(), 18.0f, 3.0f);
     g.setColour (juce::Colours::black.withAlpha (0.6f));
     g.drawRoundedRectangle (bounds.reduced (14).toFloat(), 14.0f, 3.0f);
+    // brushed metal veins
+    {
+        juce::Random brng (9);
+        for (int i = 0; i < 900; ++i)
+        {
+            float x = brng.nextFloat() * 980, y = brng.nextFloat() * 620;
+            float ln = 40 + brng.nextFloat() * 260;
+            g.setColour (brng.nextBool() ? juce::Colours::white.withAlpha (0.015f + brng.nextFloat()*0.04f)
+                                         : juce::Colours::black.withAlpha (0.02f + brng.nextFloat()*0.05f));
+            g.drawLine (x, y, x + ln, y, 1.0f);
+        }
+        // corner screws with slot and highlight
+        const float screws[4][2] = {{34,34},{946,34},{34,586},{946,586}};
+        for (auto& sc : screws)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.6f));
+            g.fillEllipse (sc[0]-13, sc[1]-11, 28, 28);
+            juce::ColourGradient sg (juce::Colour (0xffc8ccd4), sc[0]-10, sc[1]-12,
+                                     juce::Colour (0xff3c4048), sc[0]+10, sc[1]+12, false);
+            g.setGradientFill (sg);
+            g.fillEllipse (sc[0]-13, sc[1]-13, 26, 26);
+            g.setColour (juce::Colour (0xff191b20));
+            g.drawLine (sc[0]-9, sc[1]+4, sc[0]+9, sc[1]-4, 4.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.5f));
+            g.fillEllipse (sc[0]-8, sc[1]-10, 10, 7);
+        }
+        // knob drop shadows + extruded walls (hyper-real depth)
+        const float knobs[8][3] = {{770,185,46},{900,185,46},{770,309,46},{900,309,46},
+                                   {770,433,46},{900,433,46},{770,553,40},{900,553,40}};
+        for (auto& k : knobs)
+        {
+            g.setColour (juce::Colours::black.withAlpha (0.75f));
+            g.fillEllipse (k[0]-k[2]+5, k[1]-k[2]+15, k[2]*2+2, k[2]*2+2);
+            for (int i = 12; i >= 1; --i)
+            {
+                g.setColour (juce::Colour (0xff1c1e24));
+                g.fillEllipse (k[0]-k[2], k[1]-k[2]+(float)i, k[2]*2, k[2]*2);
+            }
+            juce::ColourGradient dome (juce::Colour (0xff6e7684), k[0]-k[2]*0.4f, k[1]-k[2]*0.6f,
+                                       juce::Colour (0xff23262e), k[0]+k[2]*0.5f, k[1]+k[2]*0.7f, false);
+            g.setGradientFill (dome);
+            g.fillEllipse (k[0]-k[2]+4, k[1]-k[2]+4, (k[2]-4)*2, (k[2]-4)*2);
+            g.setColour (juce::Colours::white.withAlpha (0.4f));
+            g.fillEllipse (k[0]-k[2]*0.5f, k[1]-k[2]+9, k[2]*0.85f, k[2]*0.38f);
+        }
+    }
     // wear: scratches and dust
     juce::Random rng (5);
     for (int i = 0; i < 160; ++i)
@@ -132,10 +178,25 @@ void InnocenziSootheEditor::paint (juce::Graphics& g)
         if (i == 0) { levelPath.startNewSubPath (x, y); redPath.startNewSubPath (x, yr); }
         else { levelPath.lineTo (x, y); redPath.lineTo (x, yr); }
     }
+    g.setColour (juce::Colour (0xff78c8ff).withAlpha (0.25f));
+    g.strokePath (levelPath, juce::PathStrokeType (9.0f));
     g.setColour (juce::Colour (0xff78c8ff));
     g.strokePath (levelPath, juce::PathStrokeType (3.0f));
+    g.setColour (juce::Colour (0xffff5a5a).withAlpha (0.25f));
+    g.strokePath (redPath, juce::PathStrokeType (9.0f));
     g.setColour (juce::Colour (0xffff5a5a));
     g.strokePath (redPath, juce::PathStrokeType (3.0f));
+    // glass reflection over display
+    {
+        juce::Path refl;
+        refl.addQuadrilateral (80, 120, 330, 120, 180, 470, 36, 470);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillPath (refl);
+        juce::Path refl2;
+        refl2.addQuadrilateral (360, 120, 430, 120, 280, 470, 230, 470);
+        g.setColour (juce::Colours::white.withAlpha (0.045f));
+        g.fillPath (refl2);
+    }
     g.setColour (juce::Colour (0xff8c96a5));
     g.setFont (juce::Font (16.0f));
     const char* labs[] = { "100", "500", "1k", "5k", "10k", "16k" };
