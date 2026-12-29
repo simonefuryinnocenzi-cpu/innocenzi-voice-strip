@@ -37,7 +37,8 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
     bpmLabel.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
     bpmSlider.setRange (40, 240, 1);
     bpmSlider.setValue (120);
-    bpmSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, 22);
+    bpmSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    bpmSlider.setAlpha (0.0f); // drawn fader overlays it
     addAndMakeVisible (bpmLabel);
     addAndMakeVisible (bpmSlider);
 
@@ -205,6 +206,33 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
         g.drawText (labels[i], (int) cx - 55, (int) cy - 62, 110, 20,
                     juce::Justification::centred);
+    }
+
+    // BPM fader drawn over the invisible slider
+    {
+        float x0 = 92, x1 = 360, cy = 400;
+        g.setColour (juce::Colour (0xff14100e));
+        g.fillRoundedRectangle (x0, cy - 6, x1 - x0, 12, 6);
+        g.setColour (juce::Colour (0xffffd696));
+        g.drawRoundedRectangle (x0, cy - 6, x1 - x0, 12, 6, 2.0f);
+        for (int i = 0; i <= 10; ++i)
+        {
+            float tx = x0 + i * (x1 - x0) / 10.0f;
+            g.setColour (juce::Colours::white.withAlpha (0.85f));
+            g.drawLine (tx, cy - 12, tx, cy - 6, 2.0f);
+        }
+        float t = (float) ((bpmSlider.getValue() - 40.0) / 200.0);
+        float tx = x0 + t * (x1 - x0);
+        g.setColour (juce::Colour (0xff22201e));
+        g.fillRoundedRectangle (tx - 14, cy - 18, 28, 36, 6);
+        g.setColour (juce::Colour (0xffffd696));
+        g.drawRoundedRectangle (tx - 14, cy - 18, 28, 36, 6, 2.0f);
+        g.setColour (juce::Colour (0xffffb84d));
+        g.drawLine (tx, cy - 14, tx, cy + 14, 3.0f);
+        g.setFont (juce::Font (16.0f, juce::Font::bold | juce::Font::italic));
+        g.setColour (juce::Colour (0xffffd28a));
+        g.drawText (juce::String ((int) bpmSlider.getValue()), 368, 388, 52, 24,
+                    juce::Justification::centredLeft);
     }
     // lacquer gloss + vignette: everything seated in the shell
     {
