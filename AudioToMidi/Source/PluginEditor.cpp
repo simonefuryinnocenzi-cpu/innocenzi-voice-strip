@@ -206,6 +206,19 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         g.drawText (labels[i], (int) cx - 55, (int) cy - 62, 110, 20,
                     juce::Justification::centred);
     }
+    // lacquer gloss + vignette: everything seated in the shell
+    {
+        juce::Path gloss;
+        gloss.addQuadrilateral (0, 0, 420, 0, 180, 430, 0, 430);
+        g.setColour (juce::Colours::white.withAlpha (0.07f));
+        g.fillPath (gloss);
+        juce::Path gloss2;
+        gloss2.addQuadrilateral (520, 0, 640, 0, 400, 430, 300, 430);
+        g.setColour (juce::Colours::white.withAlpha (0.045f));
+        g.fillPath (gloss2);
+        g.setColour (juce::Colours::black.withAlpha (0.18f));
+        g.drawRoundedRectangle (4, 4, 752, 422, 14.0f, 6.0f);
+    }
 }
 
 void InnocenziAudioToMidiEditor::resized()
