@@ -566,8 +566,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                     juce::Justification::centred);
         g.setFont (juce::Font (13.0f, juce::Font::bold | juce::Font::italic));
     };
-    ledVu (599, 168, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
-    ledVu (823, 168, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
+    ledVu (599, 168, juce::jlimit (0.0f, 1.0f, processor.gr1176Db.load() / 20.0f));
+    ledVu (823, 168, juce::jlimit (0.0f, 1.0f, processor.grLa2aDb.load() / 20.0f));
     static const float inPos[7][2] = { {78,146},{374,146},{668,596},{823,588},
                                        {1049,588},{1274,588},{1500,588} };
     for (int sec = 0; sec < 7; ++sec)

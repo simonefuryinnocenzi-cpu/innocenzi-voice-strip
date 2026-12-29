@@ -195,7 +195,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
         for (int l = 0; l < 4; ++l)
             g.drawLine (cx - 9, 68 + l * 9.0f, cx + 9, 68 + l * 9.0f, 2.0f);
         g.setColour (ink);
-        g.fillRect (cx - 6, 102, 12, 34);
+        g.fillRect (juce::Rectangle<float> (cx - 6, 102, 12, 34));
         g.drawLine (cx, 136, cx, 150, 3.0f);
         g.drawLine (cx - 14, 152, cx + 14, 152, 3.0f);
         g.drawText (shortNames[i], (int) x - 4, 172, 66, 18, juce::Justification::centred);
@@ -222,7 +222,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
         // drawn room: walls, speaker, mic
         float cx = x + 57;
         g.setColour (juce::Colour (0xfff2e6d0));
-        g.drawRect (cx - 38, 232, 76, 48, 2.5f);
+        g.drawRect (juce::Rectangle<float> (cx - 38, 232, 76, 48), 2.5f);
         g.fillEllipse (cx - 30, 248, 16, 16);
         g.fillRoundedRectangle (cx + 20, 240, 10, 22, 5);
         g.drawLine (cx - 14, 256, cx + 18, 248, 1.5f);
