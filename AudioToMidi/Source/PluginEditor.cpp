@@ -1,6 +1,7 @@
 #include "PluginEditor.h"
 #include "PanelHyper.h"
 #include "KnobPhoto.h"
+#include "FaderCap.h"
 #include <cmath>
 
 static const char* noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -223,12 +224,14 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         }
         float t = (float) ((bpmSlider.getValue() - 40.0) / 200.0);
         float tx = x0 + t * (x1 - x0);
-        g.setColour (juce::Colour (0xff22201e));
-        g.fillRoundedRectangle (tx - 14, cy - 18, 28, 36, 6);
-        g.setColour (juce::Colour (0xffffd696));
-        g.drawRoundedRectangle (tx - 14, cy - 18, 28, 36, 6, 2.0f);
-        g.setColour (juce::Colour (0xffffb84d));
-        g.drawLine (tx, cy - 14, tx, cy + 14, 3.0f);
+        {
+            juce::MemoryBlock mb;
+            juce::Base64::convertFromBase64 (mb, faderCapBase64);
+            auto cap = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+            if (cap.isValid())
+                g.drawImage (cap, juce::Rectangle<float> (tx - 32, cy - 20, 64, 40),
+                             juce::RectanglePlacement::stretchToFit);
+        }
         g.setFont (juce::Font (16.0f, juce::Font::bold | juce::Font::italic));
         g.setColour (juce::Colour (0xffffd28a));
         g.drawText (juce::String ((int) bpmSlider.getValue()), 368, 388, 52, 24,
