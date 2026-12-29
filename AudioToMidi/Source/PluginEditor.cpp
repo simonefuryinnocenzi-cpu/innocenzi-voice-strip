@@ -112,8 +112,7 @@ static void drawEngraved (juce::Graphics& g, const juce::String& text,
                           juce::Rectangle<int> area, juce::Colour colour,
                           juce::Justification just = juce::Justification::centred)
 {
-    g.setColour (juce::Colours::black.withAlpha (0.75f));
-    g.drawText (text, area.translated (0, 1), just);
+    for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (text, area.translated (i, i), just); }
     g.setColour (juce::Colours::white.withAlpha (0.35f));
     g.drawText (text, area.translated (0, -1), just);
     g.setColour (colour);
