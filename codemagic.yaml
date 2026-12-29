@@ -26,6 +26,8 @@ workflows:
           cmake --build build-1081
           cmake -S MicModeller -B build-mic -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
           cmake --build build-mic
+          cmake -S TabToMidi -B build-tab -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          cmake --build build-tab
       - name: Collect plugin
         script: |
           mkdir -p dist
@@ -39,6 +41,8 @@ workflows:
           cp -R "$(find build-1081 -name '*.vst3' | head -1)" dist/
           cp -R "$(find build-mic -name 'Innocenzi Mic Modeller.component' | head -1)" dist/
           cp -R "$(find build-mic -name '*.vst3' | head -1)" dist/
+          cp -R "$(find build-tab -name 'Innocenzi Tab to MIDI.component' | head -1)" dist/
+          cp -R "$(find build-tab -name '*.vst3' | head -1)" dist/
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
