@@ -130,7 +130,7 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
     currentLevelDb.store (juce::Decibels::gainToDecibels (peak, -60.0f));
 
     sinceAnalysis += numSamples;
-    const int hop = 512;
+    const int hop = 256; // finer analysis: catches repeated notes
     if (sinceAnalysis < hop)
         return;
     sinceAnalysis = 0;
@@ -204,8 +204,25 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
         candidateNote = note;
         candidateCount = 1;
     }
-    // require 2 consistent analyses (~23 ms at 44.1k) before switching
-    if (candidateCount >= 2 && note != activeNote)
+    // Repeated-note onset: same pitch re-attacked. A level dip then a
+    // sharp rise (tongued trumpet, re-plucked string) re-triggers the note
+    // even though the pitch never changed.
+    bool onset = false;
+    if (activeNote >= 0 && note == activeNote)
+    {
+        if (levelDb < prevLevelDb - 4.0f)
+        {
+            dipped = true;
+            dipLevelDb = levelDb;
+        }
+        if (dipped && levelDb > dipLevelDb + 7.0f && nowSec - activeStartSec > 0.07)
+            onset = true;
+        if (! dipped && levelDb > prevLevelDb + 9.0f && nowSec - activeStartSec > 0.07)
+            onset = true;
+    }
+    prevLevelDb = levelDb;
+    // require 2 consistent analyses before switching pitch
+    if ((candidateCount >= 2 && note != activeNote) || onset)
     {
         endNote (0);
         activeNote = note;
@@ -214,6 +231,7 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
             (int) juce::jmap (levelDb, gateDb, 0.0f, 40.0f, 127.0f));
         midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) activeVelocity), 0);
         currentNote.store (note);
+        dipped = false;
     }
 }
 

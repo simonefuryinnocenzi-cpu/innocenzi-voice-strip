@@ -48,6 +48,9 @@ private:
     int candidateNote = -1;
     int candidateCount = 0;
     int silenceCount = 0;
+    float prevLevelDb = -60.0f;
+    float dipLevelDb = 0.0f;
+    bool dipped = false;
     double sampleCounter = 0.0;
     double activeStartSec = 0.0;
     double lastPlayheadSec = -1.0;
