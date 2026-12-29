@@ -286,9 +286,9 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->label.setMinimumHorizontalScale (0.65f);
         knob->label.setColour (juce::Label::textColourId,
                                (def.section == 0 || def.section == 3 || def.section == 6) ? juce::Colour (0xff2a2a28) : juce::Colours::white);
-        knob->slider.setAlpha (0.0f);
+        knob->slider.setAlpha (1.0f);
         addAndMakeVisible (knob->slider);
-        knob->label.setVisible (false);
+        knob->label.setVisible (true);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
             juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -472,18 +472,6 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     }
     
 
-    // rotating caps aligned on photographed knobs
-    for (auto& k : knobs)
-    {
-        auto b = k->slider.getBounds().toFloat();
-        float cx = b.getCentreX(), cy = b.getCentreY() - 8.0f;
-        float r = juce::jmin (b.getWidth(), b.getHeight()) * 0.34f;
-        double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
-        float ang = juce::MathConstants<float>::pi * 0.75f
-                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-        drawRotatingCap (g, cx, cy, r, norm, juce::Colour (0xff2c2f36), juce::Colours::white);
-    }
-    return;
     // chassis depth: drop shadow, body, top bevel light, bottom shade
     g.setColour (juce::Colours::black.withAlpha (0.65f));
     g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (4).translated (0, 6).toFloat(), 16.0f);

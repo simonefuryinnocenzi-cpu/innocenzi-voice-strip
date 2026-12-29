@@ -43,7 +43,7 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
         k->slider.setColour (juce::Slider::rotarySliderFillColourId, k->colour);
         k->slider.setColour (juce::Slider::rotarySliderOutlineColourId,
                              juce::Colour (0xffa0a4aa));
-        k->slider.setAlpha (0.0f);
+        k->slider.setAlpha (1.0f);
         addAndMakeVisible (k->slider);
         k->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, k->slider);
@@ -141,16 +141,6 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     }
     
 
-    // rotating caps aligned on photographed knobs
-    for (auto& k : knobs)
-    {
-        double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
-        float ang = juce::MathConstants<float>::pi * 0.75f
-                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-        float r1 = (float) k->r * 0.45f, r2 = (float) k->r * 0.92f;
-        drawRotatingCap (g, (float) k->x, (float) k->y, (float) k->r, norm, k->colour, juce::Colours::white);
-    }
-    return;
     // raised panel bevel: light top/left, shade bottom/right
     g.setColour (juce::Colours::white.withAlpha (0.35f));
     g.drawRoundedRectangle (bounds.reduced (3).toFloat(), 10.0f, 2.5f);

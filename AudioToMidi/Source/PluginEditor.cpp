@@ -25,9 +25,9 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
         knob->label.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
         knob->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, knob->slider);
-        knob->slider.setAlpha (0.0f);
+        knob->slider.setAlpha (1.0f);
         addAndMakeVisible (knob->slider);
-        knob->label.setVisible (false);
+        knob->label.setVisible (true);
         addAndMakeVisible (knob->label);
         knobs.push_back (std::move (knob));
     }
@@ -107,55 +107,66 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 760.0f));
-    static juce::Image bg = []
+    juce::ColourGradient panel (juce::Colour (0xffb81f24), 0, 0,
+                                juce::Colour (0xff6e0f14), 0, 430, false);
+    g.setGradientFill (panel);
+    g.fillRect (0, 0, 760, 430);
+    juce::Random rng (7);
+    for (int i = 0; i < 500; ++i)
     {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
-        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-    }();
-    if (bg.isValid())
-        g.drawImage (bg, juce::Rectangle<float> (0, 0, 760, 430), juce::RectanglePlacement::fillDestination);
-    else
-        g.fillAll (juce::Colour (0xff17181a));
-    // live note over the amber display
-    int note = processor.currentNote.load();
-    float freq = processor.currentFreq.load();
-    g.setColour (juce::Colour (0xcc1a0d02));
-    g.fillRoundedRectangle (juce::Rectangle<float> (438, 128, 150, 118), 8.0f);
-    g.setColour (juce::Colour (0xffffa028));
-    g.setFont (juce::Font (52.0f, juce::Font::bold));
-    juce::String text = note >= 0
-        ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1)
-        : "--";
-    g.drawText (text, 438, 132, 150, 62, juce::Justification::centred);
-    g.setFont (juce::Font (17.0f, juce::Font::bold));
-    g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
-                438, 196, 150, 24, juce::Justification::centred);
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
-    g.drawText ("Note: " + juce::String (processor.noteCount.load()),
-                438, 220, 150, 22, juce::Justification::centred);
-    
-
-    // rotating caps aligned on photographed knobs
-    for (auto& knob : knobs)
-    {
-        auto b = knob->slider.getBounds().toFloat();
-        float cx = b.getCentreX(), cy = b.getCentreY();
-        float r = 26.0f;
-        double norm = knob->slider.valueToProportionOfLength (knob->slider.getValue());
-        float ang = juce::MathConstants<float>::pi * 0.75f
-                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-        drawRotatingCap (g, cx, cy, r, norm, juce::Colour (0xff1c1e24), juce::Colours::white);
+        float x = rng.nextFloat() * 760, y = rng.nextFloat() * 430;
+        g.setColour (juce::Colours::white.withAlpha (0.015f + rng.nextFloat() * 0.04f));
+        g.drawLine (x, y, x + 30 + rng.nextFloat() * 120, y, 1.0f);
     }
+    g.setColour (juce::Colours::white.withAlpha (0.5f));
+    g.drawRoundedRectangle (6, 6, 748, 418, 14, 2.5f);
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 38.0f, juce::Font::bold | juce::Font::italic));
+    g.setColour (juce::Colours::white);
+    g.drawText ("Innocenzi", 28, 16, 300, 48, juce::Justification::centredLeft);
+    g.setFont (juce::Font (21.0f, juce::Font::bold | juce::Font::italic));
+    g.setColour (juce::Colour (0xffffd28a));
+    g.drawText ("Audio to MIDI  v3", 30, 64, 300, 28, juce::Justification::centredLeft);
+    auto display = juce::Rectangle<float> (420, 20, 310, 92);
+    g.setColour (juce::Colour (0xff1a0d02));
+    g.fillRoundedRectangle (display, 10.0f);
+    g.setColour (juce::Colour (0xffffb84d));
+    g.drawRoundedRectangle (display, 10.0f, 2.0f);
+    int note = processor.currentNote.load();
+    g.setFont (juce::Font (44.0f, juce::Font::bold));
+    juce::String text = note >= 0
+        ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1) : "--";
+    g.drawText (text, display.toNearestInt(), juce::Justification::centred);
+    g.setFont (juce::Font (14.0f));
+    float freq = processor.currentFreq.load();
+    g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
+                display.toNearestInt().removeFromBottom (24), juce::Justification::centred);
+    auto meter = juce::Rectangle<int> (28, 122, 704, 14);
+    g.setColour (juce::Colour (0xff3a0a0d));
+    g.fillRoundedRectangle (meter.toFloat(), 6.0f);
+    float db = processor.currentLevelDb.load();
+    float frac = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
+    g.setColour (juce::Colour (0xffffb84d));
+    g.fillRoundedRectangle (meter.withWidth ((int) (meter.getWidth() * frac)).toFloat(), 6.0f);
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.drawText ("Note registrate: " + juce::String (processor.noteCount.load()),
+                28, 146, 400, 24, juce::Justification::centredLeft);
+    g.setFont (juce::Font (13.0f));
+    g.drawText ("Canta o suona, poi Esporta MIDI e trascina il file su una traccia strumento.",
+                28, 170, 704, 22, juce::Justification::centredLeft);
 }
 
 void InnocenziAudioToMidiEditor::resized()
 {
     float scaleF = (float) getWidth() / 760.0f;
     auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
-    const int pos[6][2] = { {135,140}, {55,140}, {215,140}, {215,212}, {610,140}, {695,140} };
-    for (int i = 0; i < (int) knobs.size() && i < 6; ++i)
-        knobs[(size_t)i]->slider.setBounds (SB (juce::Rectangle<int> (pos[i][0]-34, pos[i][1]-34, 68, 68)));
+    int x = 28;
+    for (auto& knob : knobs)
+    {
+        knob->label.setBounds (SB (juce::Rectangle<int> (x, 206, 108, 20)));
+        knob->slider.setBounds (SB (juce::Rectangle<int> (x, 228, 108, 108)));
+        x += 118;
+    }
     bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 392, 90, 24)));
     bpmSlider.setBounds (SB (juce::Rectangle<int> (118, 392, 200, 24)));
     exportButton.setBounds (SB (juce::Rectangle<int> (420, 388, 150, 36)));

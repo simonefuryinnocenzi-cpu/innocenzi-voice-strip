@@ -140,69 +140,95 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 void InnocenziMicModellerEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1100.0f));
-    static juce::Image bg = []
+    juce::ColourGradient panel (juce::Colour (0xff4a3826), 0, 0,
+                                juce::Colour (0xff241a10), 0, 475, false);
+    g.setGradientFill (panel);
+    g.fillRect (0, 0, 1100, 475);
+    juce::Random rng (4);
+    for (int i = 0; i < 700; ++i)
     {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, panelBase64);
-        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-    }();
-    if (bg.isValid())
-        g.drawImage (bg, juce::Rectangle<float> (0, 0, 1100, 475),
-                     juce::RectanglePlacement::fillDestination);
-    else
-        g.fillAll (juce::Colour (0xff241a10));
-
-
-    // rotating caps + clickable mic/room drawings
+        float x = rng.nextFloat() * 1100, y = rng.nextFloat() * 475;
+        g.setColour (juce::Colours::white.withAlpha (0.012f + rng.nextFloat() * 0.035f));
+        g.drawLine (x, y, x + 30 + rng.nextFloat() * 180, y, 1.0f);
+    }
+    g.setColour (juce::Colour (0xffe6d2b4).withAlpha (0.55f));
+    g.drawRoundedRectangle (6, 6, 1088, 463, 16, 3);
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 30.0f, juce::Font::bold));
+    g.setColour (juce::Colour (0xfff5eee2));
+    g.drawText ("INNOCENZI MIC MODELLER", 36, 8, 520, 30, juce::Justification::centredLeft);
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    g.setColour (juce::Colour (0xffffb84d));
+    g.drawText ("sorgente Shure SM7B - clicca il microfono", 700, 12, 370, 24,
+                juce::Justification::centredRight);
+    // clickable microphone drawings
+    int selModel = (int) *processor.apvts.getRawParameterValue ("model");
+    static const char* shortNames[17] = { "SM7B","U87","U47","U67","C414","C12","251","C800G","NT1","AT4040","SM57","SM58","MD421","RE20","R121","4038","77DX" };
+    g.setFont (juce::Font (12.0f, juce::Font::bold));
+    for (int i = 0; i < 17; ++i)
+    {
+        float x = 28.0f + i * 61.5f;
+        bool sel = i == selModel;
+        g.setColour (sel ? juce::Colour (0xffffb84d).withAlpha (0.30f)
+                         : juce::Colours::white.withAlpha (0.06f));
+        g.fillRoundedRectangle (x, 44, 58, 124, 8);
+        g.setColour (sel ? juce::Colour (0xffffb84d) : juce::Colour (0xffe6d2b4).withAlpha (0.4f));
+        g.drawRoundedRectangle (x, 44, 58, 124, 8, sel ? 2.5f : 1.2f);
+        // drawn microphone: capsule, body, stand
+        float cx = x + 29;
+        juce::Colour ink = sel ? juce::Colour (0xffffd28a) : juce::Colour (0xfff2e6d0);
+        g.setColour (ink);
+        g.fillRoundedRectangle (cx - 11, 58, 22, 44, 10);
+        g.setColour (juce::Colour (0xff241a10));
+        for (int l = 0; l < 4; ++l)
+            g.drawLine (cx - 9, 68 + l * 9.0f, cx + 9, 68 + l * 9.0f, 2.0f);
+        g.setColour (ink);
+        g.fillRect (cx - 6, 102, 12, 34);
+        g.drawLine (cx, 136, cx, 150, 3.0f);
+        g.drawLine (cx - 14, 152, cx + 14, 152, 3.0f);
+        g.drawText (shortNames[i], (int) x - 4, 172, 66, 18, juce::Justification::centred);
+    }
+    g.setFont (juce::Font (20.0f, juce::Font::bold));
+    g.setColour (juce::Colour (0xffffb84d));
+    g.drawText (InnocenziMicModellerProcessor::modelName (selModel), 36, 200, 460, 28,
+                juce::Justification::centredLeft);
+    // clickable room drawings
+    int selRoom = (int) *processor.apvts.getRawParameterValue ("room");
+    bool roomOn = *processor.apvts.getRawParameterValue ("roomOn") > 0.5f
+               || *processor.apvts.getRawParameterValue ("dryWet") > 0.5f;
+    static const char* roomNames[3] = { "Sunset Sound", "Abbey Road", "Sound City" };
+    g.setFont (juce::Font (14.0f, juce::Font::bold));
+    for (int i = 0; i < 3; ++i)
+    {
+        float x = 700.0f + i * 122.0f;
+        bool sel = roomOn && i == selRoom;
+        g.setColour (sel ? juce::Colour (0xffffb84d).withAlpha (0.30f)
+                         : juce::Colours::white.withAlpha (0.06f));
+        g.fillRoundedRectangle (x, 215, 114, 92, 8);
+        g.setColour (sel ? juce::Colour (0xffffb84d) : juce::Colour (0xffe6d2b4).withAlpha (0.4f));
+        g.drawRoundedRectangle (x, 215, 114, 92, 8, sel ? 2.5f : 1.2f);
+        // drawn room: walls, speaker, mic
+        float cx = x + 57;
+        g.setColour (juce::Colour (0xfff2e6d0));
+        g.drawRect (cx - 38, 232, 76, 48, 2.5f);
+        g.fillEllipse (cx - 30, 248, 16, 16);
+        g.fillRoundedRectangle (cx + 20, 240, 10, 22, 5);
+        g.drawLine (cx - 14, 256, cx + 18, 248, 1.5f);
+        g.drawLine (cx - 14, 262, cx + 18, 258, 1.5f);
+        g.drawText (roomNames[i], (int) x, 284, 114, 20, juce::Justification::centred);
+    }
+    // aligned rotating knobs
+    g.setFont (juce::Font (16.0f, juce::Font::bold));
     for (int i = 0; i < 5; ++i)
     {
         double norm = knobs[(size_t) i]->slider.valueToProportionOfLength (
             knobs[(size_t) i]->slider.getValue());
-        float ang = juce::MathConstants<float>::pi * 0.75f
-                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-        float cx = (float) knobPos[i][0], cy = (float) knobPos[i][1];
-        float r = (float) knobR[i];
-        drawRotatingCap (g, cx, cy, r, norm, juce::Colour (0xff2c2418), juce::Colour (0xffffb84d));
-    }
-
-    // clickable microphone drawings: 17 cells across the top
-    int selModel = (int) *processor.apvts.getRawParameterValue ("model");
-    static const char* shortNames[17] = { "SM7B","U87","U47","U67","C414","C12","251","C800G","NT1","AT4040","SM57","SM58","MD421","RE20","R121","4038","77DX" };
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
-    for (int i = 0; i < 17; ++i)
-    {
-        float x = 28.0f + i * 61.5f;
-        if (i == selModel)
-        {
-            g.setColour (juce::Colour (0xffffb84d).withAlpha (0.28f));
-            g.fillRoundedRectangle (x, 36, 58, 132, 8);
-            g.setColour (juce::Colour (0xffffb84d));
-            g.drawRoundedRectangle (x, 36, 58, 132, 8, 2.5f);
-        }
-        g.setColour (i == selModel ? juce::Colour (0xffffd28a) : juce::Colour (0xfff2e6d0));
-        g.drawText (shortNames[i], (int) x - 4, 172, 66, 18, juce::Justification::centred);
-    }
-    // clickable room drawings: 3 cells right side
-    int selRoom = (int) *processor.apvts.getRawParameterValue ("room");
-    bool roomOn = *processor.apvts.getRawParameterValue ("roomOn") > 0.5f;
-    static const char* roomNames[3] = { "Sunset", "Abbey Rd", "Sound City" };
-    for (int i = 0; i < 3; ++i)
-    {
-        float x = 700.0f + i * 122.0f;
-        if (roomOn && i == selRoom)
-        {
-            g.setColour (juce::Colour (0xffffb84d).withAlpha (0.28f));
-            g.fillRoundedRectangle (x, 215, 114, 92, 8);
-            g.setColour (juce::Colour (0xffffb84d));
-            g.drawRoundedRectangle (x, 215, 114, 92, 8, 2.5f);
-        }
+        drawRotatingCap (g, (float) knobPos[i][0], (float) knobPos[i][1],
+                         (float) knobR[i], norm, juce::Colour (0xff2c2418),
+                         juce::Colour (0xffffb84d));
         g.setColour (juce::Colour (0xfff2e6d0));
-        g.drawText (roomNames[i], (int) x, 310, 114, 18, juce::Justification::centred);
+        g.drawText (knobLabels[i], knobPos[i][0] - 70, knobPos[i][1] + knobR[i] + 10,
+                    140, 20, juce::Justification::centred);
     }
-    g.setFont (juce::Font (19.0f, juce::Font::bold));
-    g.setColour (juce::Colour (0xffffb84d));
-    g.drawText (InnocenziMicModellerProcessor::modelName (selModel), 60, 205, 420, 26,
-                juce::Justification::centredLeft);
 }
 
 void InnocenziMicModellerEditor::mouseDown (const juce::MouseEvent& e)
