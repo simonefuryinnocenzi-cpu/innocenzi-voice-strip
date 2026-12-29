@@ -11,6 +11,14 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
     urlBox.setFont (juce::Font (14.0f));
     addAndMakeVisible (urlBox);
     downloadButton.onClick = [this] { downloadTab(); };
+    searchBox.setText ("James Brown bass tab");
+    searchBox.setFont (juce::Font (14.0f));
+    addAndMakeVisible (searchBox);
+    searchButton.onClick = [this] { searchTabs(); };
+    addAndMakeVisible (searchButton);
+    resultsList.setModel (this);
+    resultsList.setRowHeight (24);
+    addAndMakeVisible (resultsList);
     addAndMakeVisible (downloadButton);
     bpmSlider.setRange (40, 240, 1);
     bpmSlider.setValue (100);
@@ -38,6 +46,12 @@ void InnocenziTabToMidiEditor::resized()
 {
     auto area = getLocalBounds().reduced (24);
     area.removeFromTop (44);
+    auto searchRow = area.removeFromTop (36);
+    searchBox.setBounds (searchRow.removeFromLeft (searchRow.getWidth() - 170));
+    searchButton.setBounds (searchRow.reduced (8, 2));
+    area.removeFromTop (8);
+    resultsList.setBounds (area.removeFromTop (96));
+    area.removeFromTop (8);
     auto urlRow = area.removeFromTop (36);
     urlBox.setBounds (urlRow.removeFromLeft (urlRow.getWidth() - 170));
     downloadButton.setBounds (urlRow.reduced (8, 2));
@@ -151,6 +165,67 @@ void InnocenziTabToMidiEditor::downloadTab()
                 statusLabel.setText ("Tab scaricata: " + juce::String (kept.size()) + " righe",
                                      juce::dontSendNotification);
             }
+        });
+    });
+}
+
+void InnocenziTabToMidiEditor::paintListBoxItem (int row, juce::Graphics& g, int w, int h, bool selected)
+{
+    if (selected) g.fillAll (juce::Colour (0xffffb84d).withAlpha (0.35f));
+    g.setColour (juce::Colours::white);
+    g.setFont (juce::Font (14.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText (resultTitles[row], 8, 0, w - 16, h, juce::Justification::centredLeft);
+}
+void InnocenziTabToMidiEditor::listBoxItemClicked (int row, const juce::MouseEvent&)
+{
+    if (row >= 0 && row < resultUrls.size())
+    {
+        urlBox.setText (resultUrls[row]);
+        downloadTab();
+    }
+}
+void InnocenziTabToMidiEditor::searchTabs()
+{
+    auto query = searchBox.getText().trim();
+    if (query.isEmpty()) return;
+    statusLabel.setText ("Cerco tab...", juce::dontSendNotification);
+    juce::Thread::launch ([this, query]
+    {
+        juce::URL url ("https://html.duckduckgo.com/html/?q="
+                       + juce::URL::addEscapeChars (query + " bass tab", true));
+        auto html = url.readEntireTextStream (false);
+        juce::StringArray titles, urls;
+        int pos = 0;
+        while (true)
+        {
+            int a = html.indexOf (pos, "result__a");
+            if (a < 0) break;
+            int href = html.indexOf (a, "href=\"");
+            int gt = html.indexOf (a, ">");
+            int end = html.indexOf (gt, "</a>");
+            if (href < 0 || gt < 0 || end < 0) break;
+            auto link = html.substring (href + 6, html.indexOf (href + 6, "\""));
+            auto title = html.substring (gt + 1, end).trim();
+            if (link.contains ("uddg="))
+                link = juce::URL::removeEscapeChars (link.fromFirstOccurrenceOf ("uddg=", false, false)
+                                                         .upToFirstOccurrenceOf ("&", false, false));
+            if (link.startsWith ("http") && title.isNotEmpty())
+            {
+                titles.add (title);
+                urls.add (link);
+            }
+            pos = end + 4;
+            if (titles.size() >= 12) break;
+        }
+        juce::MessageManager::callAsync ([this, titles, urls]
+        {
+            resultTitles = titles;
+            resultUrls = urls;
+            resultsList.updateContent();
+            resultsList.repaint();
+            statusLabel.setText (titles.isEmpty() ? "Nessun risultato"
+                                                  : "Tocca un risultato per scaricare la tab",
+                                 juce::dontSendNotification);
         });
     });
 }
