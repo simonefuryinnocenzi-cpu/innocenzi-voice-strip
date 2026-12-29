@@ -75,7 +75,7 @@ void StripLookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int wi
         g.fillEllipse (centre.x - r - 9.0f, centre.y - r - 9.0f, (r + 9.0f) * 2.0f, (r + 9.0f) * 2.0f);
         g.setColour (juce::Colour (0xff46464c));
         g.drawEllipse (centre.x - r - 9.0f, centre.y - r - 9.0f, (r + 9.0f) * 2.0f, (r + 9.0f) * 2.0f, 2.0f);
-        g.setFont (juce::Font (11.0f, juce::Font::bold));
+        g.setFont (juce::Font (11.0f, juce::Font::bold | juce::Font::italic));
         g.setColour (juce::Colour (0xff1e1e22));
         for (int n = 0; n < 10; ++n)
         {
@@ -284,7 +284,7 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
                                 (def.section == 0 || def.section == 3 || def.section == 6) ? juce::Colour (0xff2a2a28) : juce::Colours::white);
         knob->label.setText (def.label, juce::dontSendNotification);
         knob->label.setJustificationType (juce::Justification::centred);
-        knob->label.setFont (juce::Font (10.5f, juce::Font::bold));
+        knob->label.setFont (juce::Font (10.5f, juce::Font::bold | juce::Font::italic));
         knob->label.setMinimumHorizontalScale (0.65f);
         knob->label.setColour (juce::Label::textColourId,
                                (def.section == 0 || def.section == 3 || def.section == 6) ? juce::Colour (0xff2a2a28) : juce::Colours::white);
@@ -399,7 +399,7 @@ static void drawLedMeter (juce::Graphics& g, juce::Rectangle<float> bounds,
     bool isVu = juce::String (label) == "VU";
     const Mark* marks = isVu ? vuMarks : grMarks;
     int count = isVu ? 6 : 4;
-    g.setFont (juce::Font (10.0f, juce::Font::bold));
+    g.setFont (juce::Font (10.0f, juce::Font::bold | juce::Font::italic));
     g.setColour (juce::Colour (0xffe6e6e6));
     for (int i = 0; i < count; ++i)
     {
@@ -486,7 +486,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         "Gain","Level","Imped.","Input","Hi Pass","Low Fr.","Low","Mid Fr.","Mid","High","Drive",
         "Input","Attack","Release","Ratio","Output","Peak","Gain","Mode",
         "Amount","Freq","Range","Drive","Tone","Mix","Input","Ceiling","Release" };
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
+    g.setFont (juce::Font (13.0f, juce::Font::bold | juce::Font::italic));
     size_t idx = 0;
     for (int sec = 0; sec < 7; ++sec)
     {
@@ -560,11 +560,11 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             g.fillRect (cx - 72 + i * 7.4f, cy - 16, 5.0f, 24.0f);
         }
         g.setColour (juce::Colour (0xfff0e6d2));
-        g.setFont (juce::Font (11.0f, juce::Font::bold));
+        g.setFont (juce::Font (11.0f, juce::Font::bold | juce::Font::italic));
         g.drawText ("-20        -10        -5         0        +3",
                     (int) cx - 78, (int) cy + 12, 156, 14,
                     juce::Justification::centred);
-        g.setFont (juce::Font (13.0f, juce::Font::bold));
+        g.setFont (juce::Font (13.0f, juce::Font::bold | juce::Font::italic));
     };
     ledVu (599, 168, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
     ledVu (823, 168, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
@@ -584,7 +584,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         g.setColour (on ? juce::Colour (0xffbe1e28) : juce::Colour (0xff4a4a4a));
         g.fillEllipse (cx - 14, cy - 14, 28, 28);
         g.setColour (juce::Colours::white);
-        g.setFont (juce::Font (10.0f, juce::Font::bold));
+        g.setFont (juce::Font (10.0f, juce::Font::bold | juce::Font::italic));
         g.drawText ("IN", (int) cx - 14, (int) cy - 6, 28, 12,
                     juce::Justification::centred);
     }

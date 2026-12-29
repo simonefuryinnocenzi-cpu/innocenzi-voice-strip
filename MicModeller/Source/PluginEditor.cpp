@@ -166,17 +166,17 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
     }
     g.setColour (juce::Colour (0xffe6d2b4).withAlpha (0.55f));
     g.drawRoundedRectangle (6, 6, 1088, 463, 16, 3);
-    g.setFont (juce::Font (30.0f, juce::Font::bold));
+    g.setFont (juce::Font (30.0f, juce::Font::bold | juce::Font::italic));
     g.setColour (juce::Colour (0xfff5eee2));
     g.drawText ("INNOCENZI MIC MODELLER", 36, 8, 520, 30, juce::Justification::centredLeft);
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
     g.setColour (juce::Colour (0xffffb84d));
     g.drawText ("sorgente Shure SM7B - clicca il microfono", 700, 12, 370, 24,
                 juce::Justification::centredRight);
     // clickable microphone drawings
     int selModel = (int) *processor.apvts.getRawParameterValue ("model");
     static const char* shortNames[17] = { "SM7B","U87","U47","U67","C414","C12","251","C800G","NT1","AT4040","SM57","SM58","MD421","RE20","R121","4038","77DX" };
-    g.setFont (juce::Font (12.0f, juce::Font::bold));
+    g.setFont (juce::Font (12.0f, juce::Font::bold | juce::Font::italic));
     for (int i = 0; i < 17; ++i)
     {
         float x = 28.0f + i * 61.5f;
@@ -200,7 +200,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
         g.drawLine (cx - 14, 152, cx + 14, 152, 3.0f);
         g.drawText (shortNames[i], (int) x - 4, 172, 66, 18, juce::Justification::centred);
     }
-    g.setFont (juce::Font (20.0f, juce::Font::bold));
+    g.setFont (juce::Font (20.0f, juce::Font::bold | juce::Font::italic));
     g.setColour (juce::Colour (0xffffb84d));
     g.drawText (InnocenziMicModellerProcessor::modelName (selModel), 36, 200, 460, 28,
                 juce::Justification::centredLeft);
@@ -209,7 +209,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
     bool roomOn = *processor.apvts.getRawParameterValue ("roomOn") > 0.5f
                || *processor.apvts.getRawParameterValue ("dryWet") > 0.5f;
     static const char* roomNames[3] = { "Sunset Sound", "Abbey Road", "Sound City" };
-    g.setFont (juce::Font (14.0f, juce::Font::bold));
+    g.setFont (juce::Font (14.0f, juce::Font::bold | juce::Font::italic));
     for (int i = 0; i < 3; ++i)
     {
         float x = 700.0f + i * 122.0f;
@@ -230,7 +230,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
         g.drawText (roomNames[i], (int) x, 284, 114, 20, juce::Justification::centred);
     }
     // aligned rotating knobs
-    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.setFont (juce::Font (16.0f, juce::Font::bold | juce::Font::italic));
     for (int i = 0; i < 5; ++i)
     {
         double norm = knobs[(size_t) i]->slider.valueToProportionOfLength (
