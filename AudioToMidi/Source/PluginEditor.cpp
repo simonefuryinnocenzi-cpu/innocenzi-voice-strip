@@ -224,8 +224,9 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         float t = (float) ((bpmSlider.getValue() - 40.0) / 200.0);
         float tx = x0 + t * (x1 - x0);
         {
-            juce::MemoryBlock mb;
-            juce::Base64::convertFromBase64 (mb, faderCapBase64);
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, faderCapBase64);
+            auto mb = mos.getMemoryBlock();
             auto cap = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
             if (cap.isValid())
                 g.drawImage (cap, juce::Rectangle<float> (tx - 32, cy - 20, 64, 40),

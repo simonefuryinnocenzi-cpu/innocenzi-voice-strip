@@ -38,8 +38,9 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
 void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
 {
     {
-        juce::MemoryBlock mb;
-        juce::Base64::convertFromBase64 (mb, panelHyperBase64);
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
+        auto mb = mos.getMemoryBlock();
         auto shell = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
         if (shell.isValid())
             g.drawImage (shell, getLocalBounds().toFloat(),
@@ -48,8 +49,9 @@ void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
             g.fillAll (juce::Colour (0xff8e1f24));
     }
     {
-        juce::MemoryBlock mb;
-        juce::Base64::convertFromBase64 (mb, logoInnocenziBase64);
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, logoInnocenziBase64);
+        auto mb = mos.getMemoryBlock();
         auto logo = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
         if (logo.isValid())
             g.drawImage (logo, juce::Rectangle<float> (18, 4, 230, 46),
