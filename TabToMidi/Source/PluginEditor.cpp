@@ -7,6 +7,11 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
     tabBox.setFont (juce::Font (juce::Font::getDefaultMonospacedFontName(), 15.0f, juce::Font::plain));
     tabBox.setText ("G|--------5---7---|\nD|----5-----------|\nA|--7-------------|\nE|----------------|");
     addAndMakeVisible (tabBox);
+    urlBox.setText ("https://");
+    urlBox.setFont (juce::Font (14.0f));
+    addAndMakeVisible (urlBox);
+    downloadButton.onClick = [this] { downloadTab(); };
+    addAndMakeVisible (downloadButton);
     bpmSlider.setRange (40, 240, 1);
     bpmSlider.setValue (100);
     bpmSlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 56, 22);
@@ -33,6 +38,10 @@ void InnocenziTabToMidiEditor::resized()
 {
     auto area = getLocalBounds().reduced (24);
     area.removeFromTop (44);
+    auto urlRow = area.removeFromTop (36);
+    urlBox.setBounds (urlRow.removeFromLeft (urlRow.getWidth() - 170));
+    downloadButton.setBounds (urlRow.reduced (8, 2));
+    area.removeFromTop (8);
     tabBox.setBounds (area.removeFromTop (area.getHeight() - 92));
     area.removeFromTop (12);
     auto row = area.removeFromTop (36);
@@ -103,4 +112,45 @@ void InnocenziTabToMidiEditor::exportMidi()
             else
                 statusLabel.setText ("Errore nel salvataggio", juce::dontSendNotification);
         });
+}
+
+void InnocenziTabToMidiEditor::downloadTab()
+{
+    juce::URL url (urlBox.getText().trim());
+    if (! url.isWellFormed())
+    {
+        statusLabel.setText ("Indirizzo non valido", juce::dontSendNotification);
+        return;
+    }
+    statusLabel.setText ("Scarico la tab...", juce::dontSendNotification);
+    juce::Thread::launch ([this, url]
+    {
+        auto text = url.readEntireTextStream (false);
+        juce::MessageManager::callAsync ([this, text]
+        {
+            if (text.isEmpty())
+            {
+                statusLabel.setText ("Download non riuscito", juce::dontSendNotification);
+                return;
+            }
+            // keep only lines that look like bass tab lines
+            juce::StringArray kept;
+            for (auto line : juce::StringArray::fromLines (text))
+            {
+                auto t = line.trim();
+                if ((t.startsWithIgnoreCase ("G|") || t.startsWithIgnoreCase ("D|")
+                     || t.startsWithIgnoreCase ("A|") || t.startsWithIgnoreCase ("E|"))
+                    && t.containsChar ('-'))
+                    kept.add (t);
+            }
+            if (kept.isEmpty())
+                statusLabel.setText ("Nessuna tab trovata in quella pagina", juce::dontSendNotification);
+            else
+            {
+                tabBox.setText (kept.joinIntoString ("\n"));
+                statusLabel.setText ("Tab scaricata: " + juce::String (kept.size()) + " righe",
+                                     juce::dontSendNotification);
+            }
+        });
+    });
 }
