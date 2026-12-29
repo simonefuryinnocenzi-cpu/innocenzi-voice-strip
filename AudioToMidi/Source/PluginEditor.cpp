@@ -33,7 +33,7 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
         knobs.push_back (std::move (knob));
     }
 
-    bpmLabel.setText ("BPM export", juce::dontSendNotification);
+    bpmLabel.setText ("BPM", juce::dontSendNotification);
     bpmLabel.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
     bpmSlider.setRange (40, 240, 1);
     bpmSlider.setValue (120);
@@ -206,8 +206,8 @@ void InnocenziAudioToMidiEditor::resized()
         knob->slider.setBounds (SB (juce::Rectangle<int> (x + 4, 252, 100, 100)));
         x += 118;
     }
-    bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 392, 90, 24)));
-    bpmSlider.setBounds (SB (juce::Rectangle<int> (118, 392, 200, 24)));
+    bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 390, 52, 24)));
+    bpmSlider.setBounds (SB (juce::Rectangle<int> (84, 384, 320, 34))); // BPM fader
     exportButton.setBounds (SB (juce::Rectangle<int> (420, 388, 150, 36)));
     clearButton.setBounds (SB (juce::Rectangle<int> (582, 388, 150, 36)));
 }
