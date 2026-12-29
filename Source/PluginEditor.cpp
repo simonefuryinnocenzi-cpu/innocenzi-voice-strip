@@ -286,9 +286,9 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
         knob->label.setMinimumHorizontalScale (0.65f);
         knob->label.setColour (juce::Label::textColourId,
                                (def.section == 0 || def.section == 3 || def.section == 6) ? juce::Colour (0xff2a2a28) : juce::Colours::white);
-        knob->slider.setAlpha (1.0f);
+        knob->slider.setAlpha (0.0f);
         addAndMakeVisible (knob->slider);
-        knob->label.setVisible (true);
+        knob->label.setVisible (false);
         addAndMakeVisible (knob->label);
         knob->attachment = std::make_unique<
             juce::AudioProcessorValueTreeState::SliderAttachment> (
@@ -410,6 +410,8 @@ static void drawLedMeter (juce::Graphics& g, juce::Rectangle<float> bounds,
                 juce::Justification::centredRight);
 }
 
+static const int sectionKnobCounts[7] = { 3, 8, 5, 3, 3, 3, 3 };
+
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
@@ -449,410 +451,118 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1650.0f));
-    g.addTransform (juce::AffineTransform::scale (1650.0f / 1650.0f));
-    // Warm analog panel
-    g.fillAll (juce::Colour (0xff101112));
-    // Black brushed chassis texture chosen by Simone
+    static juce::Image shell = []
     {
-        static juce::Image chassisImg = []
-        {
-            juce::MemoryOutputStream mos;
-            juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
-            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-        }();
-        if (chassisImg.isValid())
-        {
-            juce::Graphics::ScopedSaveState save (g);
-            juce::Path clip;
-            clip.addRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
-            g.reduceClipRegion (clip);
-            g.drawImage (chassisImg, juce::Rectangle<int> (0, 0, 1650, 660).toFloat(),
-                         juce::RectanglePlacement::fillDestination);
-        }
-    }
-    
-
-    // chassis depth: drop shadow, body, top bevel light, bottom shade
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (4).translated (0, 6).toFloat(), 16.0f);
-    juce::ColourGradient chassis (juce::Colour (0x33222428), 0, 0,
-                                  juce::Colour (0x5517181a), 0, 660.0f, false);
-    g.setGradientFill (chassis);
-    g.fillRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
-    g.setColour (juce::Colours::white.withAlpha (0.16f));
-    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (7).toFloat(), 13.0f, 2.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (10).toFloat(), 11.0f, 3.0f);
-    g.setColour (juce::Colour (0xff3d4046));
-    g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f, 1.5f);
-
-    // Corner screws
-    for (auto p : { juce::Point<int> (26, 26), { 1650 - 26, 26 },
-                    { 26, 660 - 26 }, { 1650 - 26, 660 - 26 } })
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
+        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+    }();
+    if (shell.isValid())
+        g.drawImage (shell, juce::Rectangle<float> (0, 0, 1650, 660),
+                     juce::RectanglePlacement::fillDestination);
+    else
+        g.fillAll (juce::Colour (0xff101112));
+    // our knobs, centred in each section
+    static const float secX[7][2] = { {28,205},{218,452},{465,688},{700,925},
+                                      {938,1162},{1175,1398},{1410,1622} };
+    static const juce::uint32 knobCols[7] = { 0xff1e2026, 0xff1c4096, 0xff28282c,
+                                              0xff28282c, 0xff2c6ebe, 0xff1e1e22, 0xff1e1e22 };
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    size_t idx = 0;
+    for (int sec = 0; sec < 7; ++sec)
     {
-        g.setColour (juce::Colours::black.withAlpha (0.6f));
-        g.fillEllipse ((float) p.x - 8, (float) p.y - 5, 16, 16);
-        juce::ColourGradient screw (juce::Colour (0xffd8c8a0), (float) p.x - 8, (float) p.y - 8,
-                                    juce::Colour (0xff6a5a3c), (float) p.x + 8, (float) p.y + 8, false);
-        g.setGradientFill (screw);
-        g.fillEllipse ((float) p.x - 8, (float) p.y - 8, 16, 16);
-        g.setColour (juce::Colour (0xff3a2f22));
-        g.drawLine ((float) p.x - 6, (float) p.y + 3, (float) p.x + 6, (float) p.y - 3, 2.5f);
-    }
-
-    // Innocenzi logo in Amalfi Coast script (Simone's chosen font), white on black chassis
-    {
-        static juce::Image logoImg = []
+        int count = sectionKnobCounts[sec];
+        float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
+        int rows = sec == 0 ? count : (count + 1) / 2;
+        float top = sec == 0 ? 265.0f : 390.0f - (rows - 1) * 58.0f;
+        for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
         {
-            juce::MemoryOutputStream mos;
-            juce::Base64::convertFromBase64 (mos, logoInnocenziBase64);
-            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-        }();
-        if (logoImg.isValid())
-            g.drawImage (logoImg, juce::Rectangle<float> (34.0f, 0.0f, 330.0f,
-                                                         330.0f * (float) logoImg.getHeight()
-                                                             / (float) logoImg.getWidth()),
-                         juce::RectanglePlacement::fillDestination);
-        // Voice Strip: smaller, 3D gold lettering
-        auto vsFont = juce::Font (juce::Font::getDefaultSerifFontName(), 17.0f,
-                                  juce::Font::bold | juce::Font::italic);
-        g.setFont (vsFont);
-        struct Layer { int dx, dy; juce::uint32 colour; };
-        static const Layer layers[] = { { 3, 4, 0xff000000 }, { 2, 3, 0xff462d0f },
-                                        { 1, 2, 0xff8c5f28 }, { 0, 1, 0xffd2a05a } };
-        for (auto& layer : layers)
-        {
-            g.setColour (juce::Colour (layer.colour));
-            g.drawText ("Voice Strip", 54 + layer.dx, 94 + layer.dy, 300, 24,
-                        juce::Justification::centredLeft);
-        }
-        g.setColour (juce::Colour (0xfffff0c8).withAlpha (0.8f));
-        g.drawText ("Voice Strip", 53, 93, 300, 24, juce::Justification::centredLeft);
-        g.setColour (juce::Colour (0xffc08a4e));
-        g.drawText ("Voice Strip", 54, 94, 300, 24, juce::Justification::centredLeft);
-    }
-
-    // ---- SSL-style LED VU meter ----
-    {
-        float targetDb = processor.outputDb.load();
-        vuDisplayDb += (targetDb - vuDisplayDb) * (targetDb > vuDisplayDb ? 0.45f : 0.12f);
-        float frac = juce::jlimit (0.0f, 1.0f, (vuDisplayDb + 20.0f) / 23.0f);
-        drawLedMeter (g, juce::Rectangle<float> (1650.0f * 0.5f - 170.0f,
-                                                 28.0f, 340.0f, 92.0f),
-                      frac, "VU", 28);
-    }
-
-    auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
-    area.removeFromTop (124);
-    area.removeFromBottom (52);
-    static const juce::uint32 accents[] = { 0xff8c6d1f, 0xff3b2113, 0xff3d4046, 0xffcfc5b0,
-                                            0xff9b6fb3, 0xff1a1a1a, 0xff8c6d1f };
-    g.setFont (juce::Font (17.0f, juce::Font::bold));
-    for (int sIdx = 0; sIdx < 7; ++sIdx)
-    {
-        auto sec = sectionBounds (area, sIdx);
-        auto secF = sec.toFloat();
-        g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.fillRoundedRectangle (secF.translated (0, 7.0f), 10.0f);
-        // Harrison-style grey console panels
-        {
-            struct PanelPalette { juce::uint32 top, mid, bottom, header; };
-            static const PanelPalette palettes[] = {
-                { 0xffd8cdb6, 0xffc9b995, 0xffa8946f, 0xff2e2a26 }, // Solo/610 cream
-                { 0xff1d3a5f, 0xff16294a, 0xff0e1c33, 0xff0a1526 }, // EQ Neve 88R deep blue
-                { 0xff6e7278, 0xff54585e, 0xff3e4247, 0xff232629 }, // 1176 cool graphite
-                { 0xff9a958a, 0xff7e7a70, 0xff625f56, 0xff33312c }, // LA-2A light warm
-                { 0xff6d7683, 0xff555e6b, 0xff404854, 0xff262c35 }, // de-esser blue-grey
-                { 0xff7d6f6a, 0xff625552, 0xff4a3f3c, 0xff2c2422 }, // saturator warm dark
-                { 0xff7a7a76, 0xff60605c, 0xff484844, 0xff2a2a28 }  // limiter neutral
-            };
-            const auto& pal = palettes[sIdx];
-            juce::ColourGradient panel (juce::Colour (pal.top), secF.getX(), secF.getY(),
-                                        juce::Colour (pal.bottom), secF.getX(), secF.getBottom(), false);
-            panel.addColour (0.45, juce::Colour (pal.mid).withAlpha (0.94f));
-            g.setGradientFill (panel);
-            g.fillRoundedRectangle (secF, 10.0f);
-            if (sIdx >= 0)
+            float cx, cy;
+            if (sec == 0) { cx = cxSec; cy = top + i * 145.0f; }
+            else
             {
-                // Photo backgrounds chosen by Simone: wood for NEVE EQ,
-                // purple grunge for the 1176
-                static juce::Image silver = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, silverSoloBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image wood = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, eqWoodBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image purple = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, purple1176Base64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image white = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, whiteLa2aBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image blue = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, blueDeesserBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image red = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, redSaturatorBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                static juce::Image gold = []
-                {
-                    juce::MemoryOutputStream mos;
-                    juce::Base64::convertFromBase64 (mos, goldLimiterBase64);
-                    return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-                }();
-                const juce::Image& bgImage = sIdx == 0 ? silver : sIdx == 1 ? wood : sIdx == 2 ? purple
-                                           : sIdx == 3 ? white : sIdx == 4 ? blue
-                                           : sIdx == 5 ? red : gold;
-                if (sIdx != 1 && bgImage.isValid()) // EQ: painted 88R blue panel, no photo
-                {
-                    juce::Graphics::ScopedSaveState save (g);
-                    juce::Path clip;
-                    clip.addRoundedRectangle (secF, 10.0f);
-                    g.reduceClipRegion (clip);
-                    g.drawImage (bgImage, secF, juce::RectanglePlacement::fillDestination);
-                    // gentle darkening towards the bottom for label legibility
-                    juce::ColourGradient shade (juce::Colours::transparentBlack,
-                                                secF.getX(), secF.getY(),
-                                                juce::Colour (0x591e0f05),
-                                                secF.getX(), secF.getBottom(), false);
-                    g.setGradientFill (shade);
-                    g.fillRect (secF);
-                }
+                int row = i / 2;
+                bool pair = (i + 1 < count) || (i % 2 == 1);
+                cx = pair ? cxSec + (i % 2 == 0 ? -58.0f : 58.0f) : cxSec;
+                cy = top + row * 116.0f;
             }
-            // fine grain
-            juce::Random rng (sIdx * 31 + 7);
-            for (int i = 0; i < 350; ++i)
-            {
-                float xx = secF.getX() + rng.nextFloat() * secF.getWidth();
-                float yy = secF.getY() + rng.nextFloat() * secF.getHeight();
-                g.setColour (juce::Colours::white.withAlpha (0.03f));
-                g.fillRect (xx, yy, 1.3f, 1.3f);
-            }
-            // dark header bar with lit IN button (drawn with title below)
-            g.setColour (juce::Colour (pal.header));
-            g.fillRoundedRectangle (secF.withHeight (44.0f), 10.0f);
-            g.setColour (juce::Colour (0xff3a3a3a));
-            g.fillRect (secF.getX() + 4, secF.getY() + 34, secF.getWidth() - 8, 10.0f);
+            double norm = knobs[idx]->slider.valueToProportionOfLength (
+                knobs[idx]->slider.getValue());
+            drawRotatingCap (g, cx, cy, 42.0f, norm,
+                             juce::Colour (knobCols[sec]), juce::Colours::white);
+            bool dark = sec == 0 || sec == 3 || sec == 6;
+            g.setColour (dark ? juce::Colour (0xff141414) : juce::Colours::white);
+            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 48,
+                        140, 20, juce::Justification::centred);
         }
-        // gold picture frame around every section (Simone's photo)
-        {
-            static juce::Image frameImg = []
-            {
-                juce::MemoryOutputStream mos;
-                juce::Base64::convertFromBase64 (mos, goldFrameBase64);
-                return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-            }();
-            if (frameImg.isValid())
-                g.drawImage (frameImg, secF, juce::RectanglePlacement::fillDestination);
-        }
-        // raised plate bevel: light top/left, shade bottom/right
-        g.setColour (juce::Colours::white.withAlpha (0.28f));
-        g.drawRoundedRectangle (secF.reduced (1.5f), 9.0f, 2.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.45f));
-        g.drawRoundedRectangle (secF.reduced (4.0f), 8.0f, 2.0f);
-        g.setColour (juce::Colour (accents[sIdx]));
-        g.drawRoundedRectangle (secF, 10.0f, 2.0f);
-        g.fillRect (sec.getX() + 14, sec.getY() + 34, sec.getWidth() - 28, 3);
-        // 3D embossed section title: dark extrusion, bevel light, face
-        g.setFont (juce::Font (sIdx == 0 ? 13.0f : 17.0f, juce::Font::bold));
-        {
-            struct Layer { int dx, dy; juce::uint32 colour; };
-            static const Layer layers[] = { { 3, 4, 0xff000000 }, { 2, 3, 0xff19191c },
-                                            { 1, 2, 0xff46464b }, { 0, 1, 0xff828287 } };
-            for (auto& layer : layers)
-            {
-                g.setColour (juce::Colour (layer.colour));
-                g.drawText (sectionNames[sIdx], sec.getX() + layer.dx,
-                            sec.getY() + 8 + layer.dy, sec.getWidth(), 24,
-                            juce::Justification::centred);
-            }
-            g.setColour (juce::Colours::white.withAlpha (0.75f));
-            g.drawText (sectionNames[sIdx], sec.getX() - 1, sec.getY() + 7,
-                        sec.getWidth(), 24, juce::Justification::centred);
-            g.setColour (juce::Colour (0xfff5f2eb));
-            g.drawText (sectionNames[sIdx], sec.getX(), sec.getY() + 8,
-                        sec.getWidth(), 24, juce::Justification::centred);
-        }
-        // Analog IN push-button: metal bezel, bakelite cap, jewel lamp
-        {
-            float bx = (float) sec.getRight() - 28.0f;
-            float by = (float) sec.getY() + 22.0f;
-            g.setColour (juce::Colours::black.withAlpha (0.75f));
-            g.fillEllipse (bx - 17.0f, by - 15.0f, 34.0f, 32.0f);
-            g.setColour (juce::Colour (0xff96989e));
-            g.fillEllipse (bx - 16.0f, by - 16.0f, 32.0f, 32.0f);
-            g.setColour (juce::Colour (0xff2d2d32));
-            g.drawEllipse (bx - 16.0f, by - 16.0f, 32.0f, 32.0f, 2.0f);
-            g.setColour (juce::Colour (0xff46464c));
-            g.fillEllipse (bx - 13.0f, by - 13.0f, 26.0f, 26.0f);
-            bool inOn = processor.apvts.getRawParameterValue ("in" + juce::String (sIdx))->load() > 0.5f;
-            juce::ColourGradient cap (inOn ? juce::Colour (0xffd84a34) : juce::Colour (0xff5a3a34), bx - 8.0f, by - 10.0f,
-                                      inOn ? juce::Colour (0xff7a1408) : juce::Colour (0xff2e1c18), bx + 10.0f, by + 12.0f, false);
-            g.setGradientFill (cap);
-            g.fillEllipse (bx - 11.0f, by - 11.0f, 22.0f, 22.0f);
-            g.setColour (juce::Colour (0xff3c0a06));
-            g.drawEllipse (bx - 11.0f, by - 11.0f, 22.0f, 22.0f, 2.0f);
-            g.setColour (juce::Colours::white.withAlpha (0.45f));
-            g.fillEllipse (bx - 8.0f, by - 10.0f, 13.0f, 8.0f);
-            g.setColour (juce::Colour (0xffffebdc));
-            g.setFont (juce::Font (10.0f, juce::Font::bold));
-            g.drawText ("IN", (int) bx - 14, (int) by - 7, 28, 14,
-                        juce::Justification::centred);
-            // jewel pilot lamp
-            g.setColour (inOn ? juce::Colour (0xffff3c28) : juce::Colour (0xff4a2018));
-            g.fillEllipse (bx - 20.0f, by - 4.0f, 6.0f, 6.0f);
-            g.setColour (juce::Colour (0xff50140a));
-            g.drawEllipse (bx - 20.0f, by - 4.0f, 6.0f, 6.0f, 1.0f);
-        }
+        bool on = *processor.apvts.getRawParameterValue (
+                      "in" + juce::String (sec)) > 0.5f;
+        g.setColour (on ? juce::Colour (0xffbe1e28) : juce::Colour (0xff4a4a4a));
+        g.fillEllipse (secX[sec][1] - 34, 168, 28, 28);
+        g.setColour (juce::Colour (0xffffdcb4));
+        g.drawEllipse (secX[sec][1] - 34, 168, 28, 28, 2.0f);
+        g.setColour (juce::Colours::white);
+        g.setFont (juce::Font (12.0f, juce::Font::bold));
+        g.drawText ("IN", (int) secX[sec][1] - 34, 174, 28, 16,
+                    juce::Justification::centred);
+        g.setFont (juce::Font (15.0f, juce::Font::bold));
     }
-
-    // Mini LED GR meters inside 1176 and LA-2A, SSL style
-    for (int sIdx : { 2, 3 })
+    auto meter = [&g] (float x, float y, float w, float frac)
     {
-        auto sec = sectionBounds (area, sIdx);
-        float grDb = sIdx == 2 ? processor.gr1176Db.load() : processor.grLa2aDb.load();
-        // needle rests at right (0 GR) and swings left with reduction
-        float frac = 1.0f - juce::jlimit (0.0f, 1.0f, -grDb / 20.0f);
-        float grW = (float) sec.getWidth() - 36.0f;
-        drawLedMeter (g, juce::Rectangle<float> ((float) sec.getCentreX() - grW * 0.5f,
-                                                 (float) sec.getBottom() - 84.0f,
-                                                 grW, 64.0f),
-                      frac, "GR", 16);
-    }
-
-    // Gain reduction readout
-    auto meter = meterBounds;
-    g.setColour (juce::Colour (0xff241b14));
-    g.fillRoundedRectangle (meter.toFloat(), 6.0f);
-    float gr = juce::jlimit (0.0f, 20.0f, -(processor.gr1176Db.load() + processor.grLa2aDb.load() + processor.grLimiterDb.load()));
-    auto filled = meter.withWidth ((int) (meter.getWidth() * gr / 20.0f));
-    g.setColour (juce::Colour (0xffc08a4e));
-    g.fillRoundedRectangle (filled.toFloat(), 6.0f);
-    g.setColour (juce::Colour (0xfff2e4c4));
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
-    g.drawText ("GR  1176 " + juce::String (processor.gr1176Db.load(), 1) + " dB    LA-2A " + juce::String (processor.grLa2aDb.load(), 1) + " dB    LIM " + juce::String (processor.grLimiterDb.load(), 1) + " dB",
-                meter.getX() + 12, meter.getY(), 640, meter.getHeight(),
-                juce::Justification::centredLeft);
-    // ---- Ageing: patina, scratches, dust, vignette over the whole face ----
-    {
-        juce::Random rng (7);
-        for (int i = 0; i < 90; ++i)
+        g.setColour (juce::Colour (0xff0a0a0c));
+        g.fillRoundedRectangle (x, y, w, 34, 6.0f);
+        g.setColour (juce::Colour (0xffffd696));
+        g.drawRoundedRectangle (x, y, w, 34, 6.0f, 2.0f);
+        for (int i = 0; i < 24; ++i)
         {
-            float x = rng.nextFloat() * 1650.0f;
-            float y = rng.nextFloat() * 660.0f;
-            float r = 30.0f + rng.nextFloat() * 140.0f;
-            auto col = rng.nextBool() ? juce::Colour (0xff785528)
-                                      : juce::Colour (0xff3c2d1e);
-            g.setColour (col.withAlpha (0.05f + rng.nextFloat() * 0.10f));
-            g.fillEllipse (x - r, y - r * 0.6f, r * 2.0f, r * 1.2f);
+            juce::Colour c = i < 16 ? juce::Colour (0xff3cdc5a)
+                           : i < 20 ? juce::Colour (0xffffc83c)
+                                    : juce::Colour (0xffe63c32);
+            if (i / 24.0f > frac) c = c.withMultipliedBrightness (0.25f);
+            float segW = (w - 12) / 24.0f;
+            g.setColour (c);
+            g.fillRect (x + 6 + i * segW, y + 6, segW * 0.7f, 22.0f);
         }
-        for (int i = 0; i < 260; ++i)
-        {
-            float x = rng.nextFloat() * 1650.0f;
-            float y = rng.nextFloat() * 660.0f;
-            float len = 8.0f + rng.nextFloat() * 82.0f;
-            float ang = rng.nextFloat() * juce::MathConstants<float>::twoPi;
-            bool light = rng.nextFloat() < 0.6f;
-            g.setColour ((light ? juce::Colour (0xffe6dcc8)
-                                : juce::Colour (0xff140f0a))
-                             .withAlpha (0.14f + rng.nextFloat() * 0.30f));
-            g.drawLine (x, y, x + len * std::cos (ang), y + len * std::sin (ang), 1.0f);
-        }
-        for (int i = 0; i < 2600; ++i)
-        {
-            float x = rng.nextFloat() * 1650.0f;
-            float y = rng.nextFloat() * 660.0f;
-            float r = 0.5f + rng.nextFloat() * 1.7f;
-            bool light = rng.nextFloat() < 0.55f;
-            g.setColour ((light ? juce::Colour (0xffebe1cd)
-                                : juce::Colour (0xff0f0c08))
-                             .withAlpha (0.12f + rng.nextFloat() * 0.35f));
-            g.fillEllipse (x - r, y - r, r * 2.0f, r * 2.0f);
-        }
-        // clear lacquer: diagonal gloss sheen over the whole face
-        for (int band = 0; band < 2; ++band)
-        {
-            float baseX = band == 0 ? -80.0f : 1650.0f * 0.55f;
-            float peak = band == 0 ? 0.20f : 0.11f;
-            for (int i = 0; i < 90; ++i)
-            {
-                float t = (float) i / 89.0f;
-                float alpha = peak * (1.0f - std::abs (t - 0.5f) * 2.0f);
-                float x = baseX + t * 620.0f;
-                g.setColour (juce::Colours::white.withAlpha (alpha));
-                g.drawLine (x, 660.0f, x + 420.0f, 0.0f, 9.0f);
-            }
-        }
-        g.setColour (juce::Colours::white.withAlpha (0.35f));
-        g.drawRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (8).toFloat(), 13.0f, 2.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.28f));
-        g.drawLine (30.0f, 14.0f, 1650.0f - 30.0f, 14.0f, 3.0f);
-        // vignette: darken the edges
-        juce::ColourGradient vig (juce::Colours::transparentBlack,
-                                  1650.0f * 0.5f, 660.0f * 0.5f,
-                                  juce::Colour (0xaa120c07),
-                                  1650.0f, 660.0f, true);
-        g.setGradientFill (vig);
-        g.fillRect (juce::Rectangle<int> (0, 0, 1650, 660));
-    }
+    };
+    float outDb = processor.outputLevelDb.load();
+    meter (650, 36, 360, juce::jlimit (0.0f, 1.0f, (outDb + 20.0f) / 23.0f));
+    meter (482, 548, 190, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
+    meter (718, 548, 190, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
 }
 
 void InnocenziVoiceStripAudioProcessorEditor::resized()
 {
     float scaleF = (float) getWidth() / 1650.0f;
     auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
-    auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
-    auto top = area.removeFromTop (124);
-    vuBounds = juce::Rectangle<int> (top.getCentreX() - 170, top.getY() + 4, 340, 112);
-    presetClean.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (110).reduced (4, 38))));
-    presetGrunge.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (150).reduced (4, 38))));
-    presetIntimate.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (120).reduced (4, 38))));
-
-    auto bottom = area.removeFromBottom (52);
-    meterBounds = bottom.reduced (0, 12);
-
-    for (int i = 0; i < 7; ++i)
+    presetClean.setBounds (SB (juce::Rectangle<int> (1400, 36, 110, 40)));
+    presetGrunge.setBounds (SB (juce::Rectangle<int> (1240, 36, 150, 40)));
+    presetIntimate.setBounds (SB (juce::Rectangle<int> (1110, 36, 120, 40)));
+    static const float secX[7][2] = { {28,205},{218,452},{465,688},{700,925},
+                                      {938,1162},{1175,1398},{1410,1622} };
+    size_t idx = 0;
+    for (int sec = 0; sec < 7; ++sec)
     {
-        auto sec = sectionBounds (area, i);
-        inButtons[i].setBounds (SB (juce::Rectangle<int> (sec.getRight() - 46, sec.getY() + 4, 36, 36)));
-    }
-    int counters[7] = { 0, 0, 0, 0, 0, 0, 0 };
-    int totals[7] = { 0, 0, 0, 0, 0, 0, 0 };
-    for (auto& k : knobs) totals[k->section]++;
-
-    for (auto& k : knobs)
-    {
-        int sIdx = k->section;
-        int idx = counters[sIdx]++;
-        int cols = (sIdx == 0 ? 1 : 2); // Solo/610 knobs in a single column
-        int rows = (totals[sIdx] + cols - 1) / cols;
-        auto sec = sectionBounds (area, sIdx);
-        sec.removeFromTop (44);
-        if (sIdx == 2 || sIdx == 3) sec.removeFromBottom (100);
-        int cellW = sec.getWidth() / cols;
-        int cellH = sec.getHeight() / rows;
-        auto cell = juce::Rectangle<int> (sec.getX() + (idx % cols) * cellW,
-                                          sec.getY() + (idx / cols) * cellH,
-                                          cellW, cellH).reduced (10, 6);
-        k->label.setBounds (SB (juce::Rectangle<int> (cell.removeFromTop (16))));
-        k->slider.setBounds (SB (juce::Rectangle<int> (cell)));
+        inButtons[sec].setBounds (SB (juce::Rectangle<int> (
+            (int) secX[sec][1] - 36, 166, 32, 32)));
+        int count = sectionKnobCounts[sec];
+        float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
+        int rows = sec == 0 ? count : (count + 1) / 2;
+        float top = sec == 0 ? 265.0f : 390.0f - (rows - 1) * 58.0f;
+        for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
+        {
+            float cx, cy;
+            if (sec == 0) { cx = cxSec; cy = top + i * 145.0f; }
+            else
+            {
+                int row = i / 2;
+                bool pair = (i + 1 < count) || (i % 2 == 1);
+                cx = pair ? cxSec + (i % 2 == 0 ? -58.0f : 58.0f) : cxSec;
+                cy = top + row * 116.0f;
+            }
+            knobs[idx]->slider.setBounds (SB (juce::Rectangle<int> (
+                (int) cx - 50, (int) cy - 50, 100, 100)));
+            knobs[idx]->label.setBounds (SB (juce::Rectangle<int> (
+                (int) cx - 70, (int) cy + 48, 140, 20)));
+        }
     }
 }
