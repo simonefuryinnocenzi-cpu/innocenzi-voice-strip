@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "PanelHyper.h"
+#include "KnobPhoto.h"
 #include <cmath>
 
 static const char* noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
@@ -25,9 +26,9 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
         knob->label.setColour (juce::Label::textColourId, juce::Colour (0xffa7a49c));
         knob->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, knob->slider);
-        knob->slider.setAlpha (1.0f);
+        knob->slider.setAlpha (0.0f);
         addAndMakeVisible (knob->slider);
-        knob->label.setVisible (true);
+        knob->label.setVisible (false);
         addAndMakeVisible (knob->label);
         knobs.push_back (std::move (knob));
     }
@@ -107,53 +108,91 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 760.0f));
-    juce::ColourGradient panel (juce::Colour (0xffb81f24), 0, 0,
-                                juce::Colour (0xff6e0f14), 0, 430, false);
-    g.setGradientFill (panel);
-    g.fillRect (0, 0, 760, 430);
-    juce::Random rng (7);
-    for (int i = 0; i < 500; ++i)
+    auto loadImg = [] (const char* b64)
     {
-        float x = rng.nextFloat() * 760, y = rng.nextFloat() * 430;
-        g.setColour (juce::Colours::white.withAlpha (0.015f + rng.nextFloat() * 0.04f));
-        g.drawLine (x, y, x + 30 + rng.nextFloat() * 120, y, 1.0f);
-    }
-    g.setColour (juce::Colours::white.withAlpha (0.5f));
-    g.drawRoundedRectangle (6, 6, 748, 418, 14, 2.5f);
-    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 38.0f, juce::Font::bold | juce::Font::italic));
-    g.setColour (juce::Colours::white);
-    g.drawText ("Innocenzi", 28, 16, 300, 48, juce::Justification::centredLeft);
-    g.setFont (juce::Font (21.0f, juce::Font::bold | juce::Font::italic));
-    g.setColour (juce::Colour (0xffffd28a));
-    g.drawText ("Audio to MIDI  v3", 30, 64, 300, 28, juce::Justification::centredLeft);
-    auto display = juce::Rectangle<float> (420, 20, 310, 92);
-    g.setColour (juce::Colour (0xff1a0d02));
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, b64);
+        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+    };
+    static juce::Image shell = loadImg (panelHyperBase64);
+    static juce::Image knobImg = loadImg (knobPhotoBase64);
+    if (shell.isValid())
+        g.drawImage (shell, juce::Rectangle<float> (0, 0, 760, 430),
+                     juce::RectanglePlacement::fillDestination);
+    else
+        g.fillAll (juce::Colour (0xff6e0f14));
+    // note recognition display, detached from the LED bar
+    auto display = juce::Rectangle<float> (370, 42, 290, 86);
+    g.setColour (juce::Colour (0xff100a04));
     g.fillRoundedRectangle (display, 10.0f);
     g.setColour (juce::Colour (0xffffb84d));
-    g.drawRoundedRectangle (display, 10.0f, 2.0f);
+    g.drawRoundedRectangle (display, 10.0f, 3.0f);
     int note = processor.currentNote.load();
-    g.setFont (juce::Font (44.0f, juce::Font::bold));
+    g.setFont (juce::Font (42.0f, juce::Font::bold));
     juce::String text = note >= 0
         ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1) : "--";
-    g.drawText (text, display.toNearestInt(), juce::Justification::centred);
-    g.setFont (juce::Font (14.0f));
+    g.drawText (text, display.toNearestInt().withTrimmedBottom (24),
+                juce::Justification::centred);
+    g.setFont (juce::Font (15.0f));
     float freq = processor.currentFreq.load();
     g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
-                display.toNearestInt().removeFromBottom (24), juce::Justification::centred);
-    auto meter = juce::Rectangle<int> (28, 122, 704, 14);
-    g.setColour (juce::Colour (0xff3a0a0d));
-    g.fillRoundedRectangle (meter.toFloat(), 6.0f);
+                display.toNearestInt().removeFromBottom (28),
+                juce::Justification::centred);
+    // LED level bar
+    g.setColour (juce::Colour (0xff0a0a0c));
+    g.fillRoundedRectangle (28, 178, 704, 22, 6.0f);
+    g.setColour (juce::Colour (0xffffd696));
+    g.drawRoundedRectangle (28, 178, 704, 22, 6.0f, 2.0f);
     float db = processor.currentLevelDb.load();
     float frac = juce::jlimit (0.0f, 1.0f, (db + 60.0f) / 60.0f);
-    g.setColour (juce::Colour (0xffffb84d));
-    g.fillRoundedRectangle (meter.withWidth ((int) (meter.getWidth() * frac)).toFloat(), 6.0f);
+    for (int i = 0; i < 36; ++i)
+    {
+        juce::Colour c = i < 24 ? juce::Colour (0xff3cdc5a)
+                       : i < 31 ? juce::Colour (0xffffc83c)
+                                : juce::Colour (0xffe63c32);
+        if (i / 36.0f > frac) c = c.withMultipliedBrightness (0.2f);
+        g.setColour (c);
+        g.fillRect (36.0f + i * 19.0f, 183.0f, 13.0f, 12.0f);
+    }
     g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
     g.drawText ("Note registrate: " + juce::String (processor.noteCount.load()),
-                28, 146, 400, 24, juce::Justification::centredLeft);
-    g.setFont (juce::Font (13.0f));
-    g.drawText ("Canta o suona, poi Esporta MIDI e trascina il file su una traccia strumento.",
-                28, 170, 704, 22, juce::Justification::centredLeft);
+                28, 206, 400, 22, juce::Justification::centredLeft);
+    static const char* labels[6] = { "Gate", "Sens.", "Nota min",
+                                     "Nota max", "Hold", "Trasponi" };
+    for (int i = 0; i < 6 && i < (int) knobs.size(); ++i)
+    {
+        float cx = 82.0f + i * 118.0f, cy = 302.0f;
+        g.setColour (juce::Colours::black.withAlpha (0.55f));
+        g.fillEllipse (cx - 40, cy - 34, 80, 80);
+        g.setColour (juce::Colour (0xff1c1a18));
+        g.fillEllipse (cx - 39, cy - 39, 78, 78);
+        g.setColour (juce::Colour (0xffe6d2aa));
+        g.drawEllipse (cx - 39, cy - 39, 78, 78, 3.0f);
+        g.setColour (juce::Colours::white);
+        for (int t = 0; t < 11; ++t)
+        {
+            float a = juce::MathConstants<float>::pi * (0.75f + t * 0.15f);
+            g.drawLine (cx + 41 * std::cos (a), cy + 41 * std::sin (a),
+                        cx + 45 * std::cos (a), cy + 45 * std::sin (a), 2.0f);
+        }
+        double norm = knobs[(size_t) i]->slider.valueToProportionOfLength (
+            knobs[(size_t) i]->slider.getValue());
+        float ang = juce::MathConstants<float>::pi * 0.75f
+                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+        if (knobImg.isValid())
+        {
+            juce::Graphics::ScopedSaveState save (g);
+            g.addTransform (juce::AffineTransform::rotation (
+                                ang + juce::MathConstants<float>::halfPi, cx, cy));
+            g.drawImage (knobImg, juce::Rectangle<float> (cx - 35, cy - 35, 70, 70),
+                         juce::RectanglePlacement::fillDestination);
+        }
+        g.setColour (juce::Colours::white);
+        g.setFont (juce::Font (15.0f, juce::Font::bold));
+        g.drawText (labels[i], (int) cx - 55, (int) cy - 62, 110, 20,
+                    juce::Justification::centred);
+    }
 }
 
 void InnocenziAudioToMidiEditor::resized()
@@ -163,8 +202,8 @@ void InnocenziAudioToMidiEditor::resized()
     int x = 28;
     for (auto& knob : knobs)
     {
-        knob->label.setBounds (SB (juce::Rectangle<int> (x, 206, 108, 20)));
-        knob->slider.setBounds (SB (juce::Rectangle<int> (x, 228, 108, 108)));
+        knob->label.setBounds (SB (juce::Rectangle<int> (x, 240, 108, 20)));
+        knob->slider.setBounds (SB (juce::Rectangle<int> (x + 4, 252, 100, 100)));
         x += 118;
     }
     bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 392, 90, 24)));
