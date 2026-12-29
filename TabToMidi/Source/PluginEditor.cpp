@@ -36,9 +36,16 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
 void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff8e1f24));
-    g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (24.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("Innocenzi Tab to MIDI", 24, 14, 500, 32, juce::Justification::centredLeft);
+    g.setFont (juce::Font (28.0f, juce::Font::bold | juce::Font::italic));
+    for (int i = 4; i >= 1; --i)
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.60f));
+        g.drawText ("Innocenzi Tab to MIDI", 24 + i, 12 + i, 560, 36, juce::Justification::centredLeft);
+    }
+    g.setColour (juce::Colours::white.withAlpha (0.45f));
+    g.drawText ("Innocenzi Tab to MIDI", 24, 11, 560, 36, juce::Justification::centredLeft);
+    g.setColour (juce::Colour (0xffffe9c4));
+    g.drawText ("Innocenzi Tab to MIDI", 24, 12, 560, 36, juce::Justification::centredLeft);
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
     g.drawText ("BPM", 24, 452, 52, 24, juce::Justification::centredLeft);
 }
