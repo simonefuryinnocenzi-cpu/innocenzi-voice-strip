@@ -141,7 +141,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xffffb84d));
     g.drawRoundedRectangle (display, 10.0f, 3.0f);
     int note = processor.currentNote.load();
-    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 42.0f, juce::Font::bold));
+    g.setFont (juce::Font (42.0f, juce::Font::bold));
     juce::String text = note >= 0
         ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1) : "--";
     g.drawText (text, display.toNearestInt().withTrimmedBottom (24),
@@ -168,7 +168,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         g.fillRect (36.0f + i * 19.0f, 183.0f, 13.0f, 12.0f);
     }
     g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 15.0f, juce::Font::bold));
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
     g.drawText ("Note registrate: " + juce::String (processor.noteCount.load()),
                 28, 206, 400, 22, juce::Justification::centredLeft);
     static const char* labels[6] = { "Gate", "Sens.", "Nota min",
@@ -202,7 +202,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
                          juce::RectanglePlacement::fillDestination);
         }
         g.setColour (juce::Colours::white);
-        g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 15.0f, juce::Font::bold));
+        g.setFont (juce::Font (15.0f, juce::Font::bold));
         g.drawText (labels[i], (int) cx - 55, (int) cy - 62, 110, 20,
                     juce::Justification::centred);
     }
