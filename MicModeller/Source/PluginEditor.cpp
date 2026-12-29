@@ -90,7 +90,7 @@ InnocenziMicModellerEditor::~InnocenziMicModellerEditor() {}
 void InnocenziMicModellerEditor::resized()
 {
     float scaleF = (float) getWidth() / 1100.0f;
-    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
     modelBox.setBounds (SB (juce::Rectangle<int> (70, 178, 430, 44)));
     roomBox.setBounds (SB (juce::Rectangle<int> (695, 178, 250, 44)));
     roomOnBtn.setBounds (SB (juce::Rectangle<int> (958, 178, 74, 44)));

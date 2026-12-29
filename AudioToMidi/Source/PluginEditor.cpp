@@ -152,7 +152,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 void InnocenziAudioToMidiEditor::resized()
 {
     float scaleF = (float) getWidth() / 760.0f;
-    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
     const int pos[6][2] = { {135,140}, {55,140}, {215,140}, {215,212}, {610,140}, {695,140} };
     for (int i = 0; i < (int) knobs.size() && i < 6; ++i)
         knobs[(size_t)i]->slider.setBounds (SB (juce::Rectangle<int> (pos[i][0]-34, pos[i][1]-34, 68, 68)));

@@ -830,7 +830,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 void InnocenziVoiceStripAudioProcessorEditor::resized()
 {
     float scaleF = (float) getWidth() / 1650.0f;
-    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
     auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
     auto top = area.removeFromTop (124);
     vuBounds = juce::Rectangle<int> (top.getCentreX() - 170, top.getY() + 4, 340, 112);

@@ -75,7 +75,7 @@ Innocenzi1081Editor::~Innocenzi1081Editor() {}
 void Innocenzi1081Editor::resized()
 {
     float scaleF = (float) getWidth() / 340.0f;
-    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return juce::Rectangle<float> (r.getX()*scaleF, r.getY()*scaleF, r.getWidth()*scaleF, r.getHeight()*scaleF).toNearestInt(); };
     for (auto& k : knobs)
         k->slider.setBounds (SB (juce::Rectangle<int> (k->x - k->r - 6, k->y - k->r - 6,
                              (k->r + 6) * 2, (k->r + 6) * 2)));
