@@ -1,3 +1,4 @@
+#include "LogoInnocenzi.h"
 #include "PluginEditor.h"
 InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
@@ -36,16 +37,24 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
 void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff8e1f24));
-    g.setFont (juce::Font (28.0f, juce::Font::bold | juce::Font::italic));
+    {
+        juce::MemoryBlock mb;
+        juce::Base64::convertFromBase64 (mb, logoInnocenziBase64);
+        auto logo = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        if (logo.isValid())
+            g.drawImage (logo, juce::Rectangle<float> (18, 4, 230, 46),
+                         juce::RectanglePlacement::centred);
+    }
+    g.setFont (juce::Font (26.0f, juce::Font::bold | juce::Font::italic));
     for (int i = 4; i >= 1; --i)
     {
         g.setColour (juce::Colours::black.withAlpha (0.60f));
-        g.drawText ("Innocenzi Tab to MIDI", 24 + i, 12 + i, 560, 36, juce::Justification::centredLeft);
+        g.drawText ("Tab to MIDI", 258 + i, 12 + i, 320, 36, juce::Justification::centredLeft);
     }
     g.setColour (juce::Colours::white.withAlpha (0.45f));
-    g.drawText ("Innocenzi Tab to MIDI", 24, 11, 560, 36, juce::Justification::centredLeft);
+    g.drawText ("Tab to MIDI", 258, 11, 320, 36, juce::Justification::centredLeft);
     g.setColour (juce::Colour (0xffffe9c4));
-    g.drawText ("Innocenzi Tab to MIDI", 24, 12, 560, 36, juce::Justification::centredLeft);
+    g.drawText ("Tab to MIDI", 258, 12, 320, 36, juce::Justification::centredLeft);
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
     g.drawText ("BPM", 24, 452, 52, 24, juce::Justification::centredLeft);
 }
