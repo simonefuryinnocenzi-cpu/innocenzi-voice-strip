@@ -433,7 +433,44 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                          juce::RectanglePlacement::fillDestination);
         }
     }
-    // pointer lines over photographed knobs
+    
+static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
+                             juce::Colour body, juce::Colour pointerColour)
+{
+    float ang = juce::MathConstants<float>::pi * 0.75f
+              + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+    g.setColour (juce::Colours::black.withAlpha (0.65f));
+    g.fillEllipse (cx - r + 3, cy - r + 9, r * 2, r * 2);
+    for (int i = 8; i >= 1; --i)
+    {
+        g.setColour (body.darker (0.55f));
+        g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
+    }
+    // knurled edge rotates with the knob
+    for (int i = 0; i < 36; ++i)
+    {
+        float a = ang + i * juce::MathConstants<float>::twoPi / 36.0f;
+        g.setColour (body.brighter (0.5f).withAlpha (0.8f));
+        g.drawLine (cx + (r - 4) * std::cos (a), cy + (r - 4) * std::sin (a),
+                    cx + r * std::cos (a), cy + r * std::sin (a), 2.0f);
+    }
+    juce::ColourGradient dome (body.brighter (0.65f), cx - r * 0.45f, cy - r * 0.65f,
+                               body.darker (0.45f), cx + r * 0.55f, cy + r * 0.75f, false);
+    g.setGradientFill (dome);
+    g.fillEllipse (cx - r + 3, cy - r + 3, (r - 3) * 2, (r - 3) * 2);
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.fillEllipse (cx - r * 0.52f, cy - r + 7, r * 0.85f, r * 0.36f);
+    // pointer fin fixed to the cap, exactly through centre
+    g.setColour (juce::Colours::black.withAlpha (0.55f));
+    g.drawLine (cx + 1.5f, cy + 1.5f, cx + (r - 7) * std::cos (ang) + 1.5f,
+                cy + (r - 7) * std::sin (ang) + 1.5f, 7.0f);
+    g.setColour (pointerColour);
+    g.drawLine (cx, cy, cx + (r - 7) * std::cos (ang), cy + (r - 7) * std::sin (ang), 6.0f);
+    g.setColour (body.darker (0.7f));
+    g.fillEllipse (cx - 5, cy - 5, 10, 10);
+}
+
+    // rotating caps aligned on photographed knobs
     for (auto& k : knobs)
     {
         auto b = k->slider.getBounds().toFloat();
@@ -442,12 +479,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
         float ang = juce::MathConstants<float>::pi * 0.75f
                   + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.drawLine (cx + r*0.35f*std::cos(ang)+1.5f, cy + r*0.35f*std::sin(ang)+1.5f,
-                    cx + r*std::cos(ang)+1.5f, cy + r*std::sin(ang)+1.5f, 5.0f);
-        g.setColour (juce::Colours::white);
-        g.drawLine (cx + r*0.35f*std::cos(ang), cy + r*0.35f*std::sin(ang),
-                    cx + r*std::cos(ang), cy + r*std::sin(ang), 4.0f);
+        drawRotatingCap (g, cx, cy, r, norm, juce::Colour (0xff2c2f36), juce::Colours::white);
     }
     return;
     // chassis depth: drop shadow, body, top bevel light, bottom shade
