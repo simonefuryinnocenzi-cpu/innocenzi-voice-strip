@@ -463,8 +463,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     else
         g.fillAll (juce::Colour (0xff101112));
     // our knobs, centred in each section
-    static const float secX[7][2] = { {28,205},{218,452},{465,688},{700,925},
-                                      {938,1162},{1175,1398},{1410,1622} };
+    static const float secX[7][2] = { {35,261},{261,487},{487,711},{711,936},
+                                      {936,1162},{1162,1386},{1386,1615} };
     static const juce::uint32 knobCols[7] = { 0xff1e2026, 0xff1c4096, 0xff28282c,
                                               0xff28282c, 0xff2c6ebe, 0xff1e1e22, 0xff1e1e22 };
     g.setFont (juce::Font (15.0f, juce::Font::bold));
@@ -474,7 +474,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
         int count = sectionKnobCounts[sec];
         float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
         int rows = sec == 0 ? count : (count + 1) / 2;
-        float top = sec == 0 ? 265.0f : 390.0f - (rows - 1) * 58.0f;
+        float top = sec == 0 ? 250.0f : 380.0f - (rows - 1) * 55.0f;
         for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
         {
             float cx, cy;
@@ -483,27 +483,27 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
             {
                 int row = i / 2;
                 bool pair = (i + 1 < count) || (i % 2 == 1);
-                cx = pair ? cxSec + (i % 2 == 0 ? -58.0f : 58.0f) : cxSec;
-                cy = top + row * 116.0f;
+                cx = pair ? cxSec + (i % 2 == 0 ? -52.0f : 52.0f) : cxSec;
+                cy = top + row * 110.0f;
             }
             double norm = knobs[idx]->slider.valueToProportionOfLength (
                 knobs[idx]->slider.getValue());
-            drawRotatingCap (g, cx, cy, 42.0f, norm,
+            drawRotatingCap (g, cx, cy, 36.0f, norm,
                              juce::Colour (knobCols[sec]), juce::Colours::white);
             bool dark = sec == 0 || sec == 3 || sec == 6;
             g.setColour (dark ? juce::Colour (0xff141414) : juce::Colours::white);
-            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 48,
+            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 42,
                         140, 20, juce::Justification::centred);
         }
         bool on = *processor.apvts.getRawParameterValue (
                       "in" + juce::String (sec)) > 0.5f;
         g.setColour (on ? juce::Colour (0xffbe1e28) : juce::Colour (0xff4a4a4a));
-        g.fillEllipse (secX[sec][1] - 34, 168, 28, 28);
+        g.fillEllipse (secX[sec][1] - 34, 92, 28, 28);
         g.setColour (juce::Colour (0xffffdcb4));
-        g.drawEllipse (secX[sec][1] - 34, 168, 28, 28, 2.0f);
+        g.drawEllipse (secX[sec][1] - 34, 92, 28, 28, 2.0f);
         g.setColour (juce::Colours::white);
         g.setFont (juce::Font (12.0f, juce::Font::bold));
-        g.drawText ("IN", (int) secX[sec][1] - 34, 174, 28, 16,
+        g.drawText ("IN", (int) secX[sec][1] - 34, 98, 28, 16,
                     juce::Justification::centred);
         g.setFont (juce::Font (15.0f, juce::Font::bold));
     }
@@ -526,8 +526,8 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
     };
     float outDb = processor.outputLevelDb.load();
     meter (650, 36, 360, juce::jlimit (0.0f, 1.0f, (outDb + 20.0f) / 23.0f));
-    meter (482, 548, 190, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
-    meter (718, 548, 190, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
+    meter (505, 548, 190, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
+    meter (728, 548, 190, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
 }
 
 void InnocenziVoiceStripAudioProcessorEditor::resized()
@@ -537,17 +537,17 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
     presetClean.setBounds (SB (juce::Rectangle<int> (1400, 36, 110, 40)));
     presetGrunge.setBounds (SB (juce::Rectangle<int> (1240, 36, 150, 40)));
     presetIntimate.setBounds (SB (juce::Rectangle<int> (1110, 36, 120, 40)));
-    static const float secX[7][2] = { {28,205},{218,452},{465,688},{700,925},
-                                      {938,1162},{1175,1398},{1410,1622} };
+    static const float secX[7][2] = { {35,261},{261,487},{487,711},{711,936},
+                                      {936,1162},{1162,1386},{1386,1615} };
     size_t idx = 0;
     for (int sec = 0; sec < 7; ++sec)
     {
         inButtons[sec].setBounds (SB (juce::Rectangle<int> (
-            (int) secX[sec][1] - 36, 166, 32, 32)));
+            (int) secX[sec][1] - 36, 90, 32, 32)));
         int count = sectionKnobCounts[sec];
         float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
         int rows = sec == 0 ? count : (count + 1) / 2;
-        float top = sec == 0 ? 265.0f : 390.0f - (rows - 1) * 58.0f;
+        float top = sec == 0 ? 250.0f : 380.0f - (rows - 1) * 55.0f;
         for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
         {
             float cx, cy;
@@ -556,13 +556,13 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
             {
                 int row = i / 2;
                 bool pair = (i + 1 < count) || (i % 2 == 1);
-                cx = pair ? cxSec + (i % 2 == 0 ? -58.0f : 58.0f) : cxSec;
-                cy = top + row * 116.0f;
+                cx = pair ? cxSec + (i % 2 == 0 ? -52.0f : 52.0f) : cxSec;
+                cy = top + row * 110.0f;
             }
             knobs[idx]->slider.setBounds (SB (juce::Rectangle<int> (
                 (int) cx - 50, (int) cy - 50, 100, 100)));
             knobs[idx]->label.setBounds (SB (juce::Rectangle<int> (
-                (int) cx - 70, (int) cy + 48, 140, 20)));
+                (int) cx - 70, (int) cy + 42, 140, 20)));
         }
     }
 }
