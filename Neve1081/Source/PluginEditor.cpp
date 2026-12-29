@@ -194,15 +194,15 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     // N logo badge
     g.setColour (juce::Colour (0xffebebe6));
     g.drawEllipse (34, 40, 36, 36, 3.0f);
-    g.setFont (juce::Font (24.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 24.0f, juce::Font::bold));
     g.drawText ("N", 34, 44, 36, 30, juce::Justification::centred);
-    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 16.0f, juce::Font::bold));
     g.drawText ("dB", 150, 40, 40, 20, juce::Justification::centred);
     g.drawText ("LINE", 282, 205, 50, 18, juce::Justification::centredLeft);
     g.drawText ("kHz", 282, 408, 44, 18, juce::Justification::centredLeft);
     g.drawText ("Hz", 282, 838, 36, 18, juce::Justification::centredLeft);
     // printed scales with dots
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 15.0f, juce::Font::bold));
     for (auto& sc : scales)
     {
         float r = sc.cy == 150 ? 62.0f : 66.0f;
@@ -230,7 +230,7 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
         g.drawRoundedRectangle (rect.toFloat(), 4.0f, 2.0f);
     }
     g.setColour (juce::Colour (0xff1e2228));
-    g.setFont (juce::Font (16.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 16.0f, juce::Font::bold));
     g.drawText ("SOLO", 175, 1122, 70, 20, juce::Justification::centred);
     // ---- veining + wear: brushed streaks, patina, scratches, dust ----
     {
@@ -273,8 +273,8 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
         }
     }
     g.setColour (juce::Colour (0xffebebe6));
-    g.setFont (juce::Font (18.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 18.0f, juce::Font::bold));
     g.drawText ("1081", 30, 1128, 60, 22, juce::Justification::centredLeft);
-    g.setFont (juce::Font (13.0f, juce::Font::bold));
+    g.setFont (juce::Font (juce::Font::getDefaultSerifFontName(), 13.0f, juce::Font::bold));
     g.drawText ("INNOCENZI", 120, 1152, 120, 18, juce::Justification::centred);
 }
