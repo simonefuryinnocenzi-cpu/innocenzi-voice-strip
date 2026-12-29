@@ -74,14 +74,15 @@ Innocenzi1081Editor::~Innocenzi1081Editor() {}
 
 void Innocenzi1081Editor::resized()
 {
-    setTransform (juce::AffineTransform::scale ((float) getWidth() / 340.0f));
+    float scaleF = (float) getWidth() / 340.0f;
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
     for (auto& k : knobs)
-        k->slider.setBounds (k->x - k->r - 6, k->y - k->r - 6,
-                             (k->r + 6) * 2, (k->r + 6) * 2);
-    hmHiQBtn.setBounds (105, 655, 62, 33);
-    lmHiQBtn.setBounds (195, 655, 62, 33);
-    phantomBtn.setBounds (98, 1058, 62, 44); phantomBtn.setAlpha (0.85f);
-    eqInBtn.setBounds (166, 1058, 62, 44); eqInBtn.setAlpha (0.85f);
+        k->slider.setBounds (SB (juce::Rectangle<int> (k->x - k->r - 6, k->y - k->r - 6,
+                             (k->r + 6) * 2, (k->r + 6) * 2)));
+    hmHiQBtn.setBounds (SB (juce::Rectangle<int> (105, 655, 62, 33)));
+    lmHiQBtn.setBounds (SB (juce::Rectangle<int> (195, 655, 62, 33)));
+    phantomBtn.setBounds (SB (juce::Rectangle<int> (98, 1058, 62, 44))); phantomBtn.setAlpha (0.85f);
+    eqInBtn.setBounds (SB (juce::Rectangle<int> (166, 1058, 62, 44))); eqInBtn.setAlpha (0.85f);
 }
 
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
@@ -122,6 +123,7 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 
 void Innocenzi1081Editor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 340.0f));
     auto bounds = juce::Rectangle<int> (0, 0, 340, 1180);
     juce::ColourGradient panel (juce::Colour (0xff343e48), 0, 0,
                                 juce::Colour (0xff232b34), 0, 1180, false);

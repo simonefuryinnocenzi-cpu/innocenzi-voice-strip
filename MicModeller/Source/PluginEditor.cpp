@@ -8,7 +8,7 @@
 // raised sections, 3D knobs drawn under invisible rotary sliders.
 namespace
 {
-const int knobPos[5][2] = { {125,315}, {265,315}, {405,315}, {545,315}, {862,315} };
+const int knobPos[5][2] = { {125,360}, {265,360}, {405,360}, {545,360}, {862,395} };
 const int knobR[5] = { 48, 48, 48, 48, 62 };
 const char* knobLabels[5] = { "AMOUNT", "PROXIMITY", "AIR", "OUTPUT", "DRY / WET" };
 
@@ -89,15 +89,16 @@ InnocenziMicModellerEditor::~InnocenziMicModellerEditor() {}
 
 void InnocenziMicModellerEditor::resized()
 {
-    setTransform (juce::AffineTransform::scale ((float) getWidth() / 1100.0f));
-    modelBox.setBounds (70, 178, 430, 44);
-    roomBox.setBounds (695, 178, 250, 44);
-    roomOnBtn.setBounds (958, 178, 74, 44);
-    inBtn.setBounds (1028, 24, 56, 30);
+    float scaleF = (float) getWidth() / 1100.0f;
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
+    modelBox.setBounds (SB (juce::Rectangle<int> (70, 178, 430, 44)));
+    roomBox.setBounds (SB (juce::Rectangle<int> (695, 178, 250, 44)));
+    roomOnBtn.setBounds (SB (juce::Rectangle<int> (958, 178, 74, 44)));
+    inBtn.setBounds (SB (juce::Rectangle<int> (1028, 24, 56, 30)));
     for (int i = 0; i < 5; ++i)
-        knobs[(size_t) i]->slider.setBounds (knobPos[i][0] - knobR[i] - 8,
+        knobs[(size_t) i]->slider.setBounds (SB (juce::Rectangle<int> (knobPos[i][0] - knobR[i] - 8,
                                              knobPos[i][1] - knobR[i] - 8,
-                                             (knobR[i] + 8) * 2, (knobR[i] + 8) * 2);
+                                             (knobR[i] + 8) * 2, (knobR[i] + 8) * 2)));
 }
 
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
@@ -138,6 +139,7 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 
 void InnocenziMicModellerEditor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1100.0f));
     static juce::Image bg = []
     {
         juce::MemoryOutputStream mos;

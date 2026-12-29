@@ -212,7 +212,7 @@ void InnocenziMicModellerProcessor::processBlock (juce::AudioBuffer<float>& buff
         }
     }
     // ---- Room simulation (Sunset Sound / Abbey Road / Sound City) ----
-    if (*apvts.getRawParameterValue ("roomOn"))
+    if (*apvts.getRawParameterValue ("roomOn") || *apvts.getRawParameterValue ("dryWet") > 0.5f)
     {
         struct RoomPreset { double sizeScale; double rt60; float damping; double predelayMs; float brightness; };
         // Sunset chamber 15x5x5 ft, decay ~3.5s, bright reflective paint;

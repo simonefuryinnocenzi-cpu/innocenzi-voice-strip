@@ -448,6 +448,7 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1650.0f));
     g.addTransform (juce::AffineTransform::scale (1650.0f / 1650.0f));
     // Warm analog panel
     g.fillAll (juce::Colour (0xff101112));
@@ -828,13 +829,14 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 
 void InnocenziVoiceStripAudioProcessorEditor::resized()
 {
-    setTransform (juce::AffineTransform::scale ((float) getWidth() / 1650.0f));
+    float scaleF = (float) getWidth() / 1650.0f;
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
     auto area = juce::Rectangle<int> (0, 0, 1650, 660).reduced (16);
     auto top = area.removeFromTop (124);
     vuBounds = juce::Rectangle<int> (top.getCentreX() - 170, top.getY() + 4, 340, 112);
-    presetClean.setBounds (top.removeFromRight (110).reduced (4, 38));
-    presetGrunge.setBounds (top.removeFromRight (150).reduced (4, 38));
-    presetIntimate.setBounds (top.removeFromRight (120).reduced (4, 38));
+    presetClean.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (110).reduced (4, 38))));
+    presetGrunge.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (150).reduced (4, 38))));
+    presetIntimate.setBounds (SB (juce::Rectangle<int> (top.removeFromRight (120).reduced (4, 38))));
 
     auto bottom = area.removeFromBottom (52);
     meterBounds = bottom.reduced (0, 12);
@@ -842,7 +844,7 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
     for (int i = 0; i < 7; ++i)
     {
         auto sec = sectionBounds (area, i);
-        inButtons[i].setBounds (sec.getRight() - 46, sec.getY() + 4, 36, 36);
+        inButtons[i].setBounds (SB (juce::Rectangle<int> (sec.getRight() - 46, sec.getY() + 4, 36, 36)));
     }
     int counters[7] = { 0, 0, 0, 0, 0, 0, 0 };
     int totals[7] = { 0, 0, 0, 0, 0, 0, 0 };
@@ -862,7 +864,7 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
         auto cell = juce::Rectangle<int> (sec.getX() + (idx % cols) * cellW,
                                           sec.getY() + (idx / cols) * cellH,
                                           cellW, cellH).reduced (10, 6);
-        k->label.setBounds (cell.removeFromTop (16));
-        k->slider.setBounds (cell);
+        k->label.setBounds (SB (juce::Rectangle<int> (cell.removeFromTop (16))));
+        k->slider.setBounds (SB (juce::Rectangle<int> (cell)));
     }
 }

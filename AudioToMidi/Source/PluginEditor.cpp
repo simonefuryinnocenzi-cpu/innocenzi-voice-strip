@@ -106,6 +106,7 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 
 void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 {
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 760.0f));
     static juce::Image bg = []
     {
         juce::MemoryOutputStream mos;
@@ -150,12 +151,13 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 
 void InnocenziAudioToMidiEditor::resized()
 {
-    setTransform (juce::AffineTransform::scale ((float) getWidth() / 760.0f));
+    float scaleF = (float) getWidth() / 760.0f;
+    auto SB = [scaleF] (juce::Rectangle<int> r) { return r.toFloat().scaled (scaleF).toNearestInt(); };
     const int pos[6][2] = { {135,140}, {55,140}, {215,140}, {215,212}, {610,140}, {695,140} };
     for (int i = 0; i < (int) knobs.size() && i < 6; ++i)
-        knobs[(size_t)i]->slider.setBounds (pos[i][0]-34, pos[i][1]-34, 68, 68);
-    bpmLabel.setBounds (28, 392, 90, 24);
-    bpmSlider.setBounds (118, 392, 200, 24);
-    exportButton.setBounds (420, 388, 150, 36);
-    clearButton.setBounds (582, 388, 150, 36);
+        knobs[(size_t)i]->slider.setBounds (SB (juce::Rectangle<int> (pos[i][0]-34, pos[i][1]-34, 68, 68)));
+    bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 392, 90, 24)));
+    bpmSlider.setBounds (SB (juce::Rectangle<int> (118, 392, 200, 24)));
+    exportButton.setBounds (SB (juce::Rectangle<int> (420, 388, 150, 36)));
+    clearButton.setBounds (SB (juce::Rectangle<int> (582, 388, 150, 36)));
 }
