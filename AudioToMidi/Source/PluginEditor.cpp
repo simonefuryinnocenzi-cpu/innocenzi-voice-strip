@@ -59,7 +59,10 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
     addAndMakeVisible (exportButton);
     addAndMakeVisible (clearButton);
 
-    setSize (760, 430);
+    setResizable (true, true);
+    setResizeLimits (304, 172, 1520, 860); // zoom 40% - 200%
+    getConstrainer()->setFixedAspectRatio (760.0 / 430.0);
+    setSize (608, 344); // opens at 80%, drag corner to zoom
     startTimerHz (20);
 }
 
@@ -74,7 +77,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
     }();
     if (bg.isValid())
-        g.drawImage (bg, getLocalBounds().toFloat(), juce::RectanglePlacement::fillDestination);
+        g.drawImage (bg, juce::Rectangle<float> (0, 0, 760, 430), juce::RectanglePlacement::fillDestination);
     else
         g.fillAll (juce::Colour (0xff17181a));
     // live note over the amber display
@@ -111,6 +114,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
 
 void InnocenziAudioToMidiEditor::resized()
 {
+    setTransform (juce::AffineTransform::scale ((float) getWidth() / 760.0f));
     const int pos[6][2] = { {135,140}, {55,140}, {215,140}, {215,212}, {610,140}, {695,140} };
     for (int i = 0; i < (int) knobs.size() && i < 6; ++i)
         knobs[(size_t)i]->slider.setBounds (pos[i][0]-34, pos[i][1]-34, 68, 68);

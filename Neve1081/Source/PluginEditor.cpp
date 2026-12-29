@@ -65,7 +65,7 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
     setupBtn (lmHiQBtn, "HI-Q", lmHiQAtt, "lmHiQ");
     setupBtn (eqInBtn, "EQ", eqInAtt, "eqIn");
     setResizable (true, true);
-    setResizeLimits (170, 590, 510, 1770);
+    setResizeLimits (136, 472, 680, 2360); // zoom 40% - 200%
     getConstrainer()->setFixedAspectRatio (340.0 / 1180.0);
     setSize (255, 885); // opens at 75%
     startTimerHz (15);

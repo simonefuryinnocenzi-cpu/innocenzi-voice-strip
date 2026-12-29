@@ -319,7 +319,7 @@ InnocenziVoiceStripAudioProcessorEditor::InnocenziVoiceStripAudioProcessorEditor
     presetIntimate.onClick = [this] { applyPreset (2); };
 
     setResizable (true, true);
-    setResizeLimits (825, 330, 2475, 990);
+    setResizeLimits (660, 264, 3300, 1320); // zoom 40% - 200%
     getConstrainer()->setFixedAspectRatio (1650.0 / 660.0);
     setSize (1238, 495); // opens at 75% so it fits the screen; drag corner to zoom
     startTimerHz (20);
