@@ -137,6 +137,19 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
     g.fillEllipse (cx - 5, cy - 5, 10, 10);
 }
 
+
+static void drawEngraved (juce::Graphics& g, const juce::String& text,
+                          juce::Rectangle<int> area, juce::Colour colour,
+                          juce::Justification just = juce::Justification::centred)
+{
+    g.setColour (juce::Colours::black.withAlpha (0.75f));
+    g.drawText (text, area.translated (0, 1), just);
+    g.setColour (juce::Colours::white.withAlpha (0.35f));
+    g.drawText (text, area.translated (0, -1), just);
+    g.setColour (colour);
+    g.drawText (text, area, just);
+}
+
 void InnocenziMicModellerEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1100.0f));
