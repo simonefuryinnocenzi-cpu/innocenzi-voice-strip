@@ -410,30 +410,6 @@ static void drawLedMeter (juce::Graphics& g, juce::Rectangle<float> bounds,
                 juce::Justification::centredRight);
 }
 
-void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
-{
-    g.addTransform (juce::AffineTransform::scale (1650.0f / 1650.0f));
-    // Warm analog panel
-    g.fillAll (juce::Colour (0xff101112));
-    // Black brushed chassis texture chosen by Simone
-    {
-        static juce::Image chassisImg = []
-        {
-            juce::MemoryOutputStream mos;
-            juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
-            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-        }();
-        if (chassisImg.isValid())
-        {
-            juce::Graphics::ScopedSaveState save (g);
-            juce::Path clip;
-            clip.addRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
-            g.reduceClipRegion (clip);
-            g.drawImage (chassisImg, juce::Rectangle<int> (0, 0, 1650, 660).toFloat(),
-                         juce::RectanglePlacement::fillDestination);
-        }
-    }
-    
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
@@ -469,6 +445,31 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
     g.setColour (body.darker (0.7f));
     g.fillEllipse (cx - 5, cy - 5, 10, 10);
 }
+
+void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    g.addTransform (juce::AffineTransform::scale (1650.0f / 1650.0f));
+    // Warm analog panel
+    g.fillAll (juce::Colour (0xff101112));
+    // Black brushed chassis texture chosen by Simone
+    {
+        static juce::Image chassisImg = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
+            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+        }();
+        if (chassisImg.isValid())
+        {
+            juce::Graphics::ScopedSaveState save (g);
+            juce::Path clip;
+            clip.addRoundedRectangle (juce::Rectangle<int> (0, 0, 1650, 660).reduced (6).toFloat(), 14.0f);
+            g.reduceClipRegion (clip);
+            g.drawImage (chassisImg, juce::Rectangle<int> (0, 0, 1650, 660).toFloat(),
+                         juce::RectanglePlacement::fillDestination);
+        }
+    }
+    
 
     // rotating caps aligned on photographed knobs
     for (auto& k : knobs)

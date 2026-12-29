@@ -84,24 +84,6 @@ void Innocenzi1081Editor::resized()
     eqInBtn.setBounds (166, 1058, 62, 44); eqInBtn.setAlpha (0.85f);
 }
 
-void Innocenzi1081Editor::paint (juce::Graphics& g)
-{
-    auto bounds = juce::Rectangle<int> (0, 0, 340, 1180);
-    juce::ColourGradient panel (juce::Colour (0xff343e48), 0, 0,
-                                juce::Colour (0xff232b34), 0, 1180, false);
-    g.setGradientFill (panel);
-    g.fillRect (bounds);
-    {
-        static juce::Image bg = []
-        {
-            juce::MemoryOutputStream mos;
-            juce::Base64::convertFromBase64 (mos, panelBlueBase64);
-            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-        }();
-        if (bg.isValid())
-            g.drawImage (bg, bounds.toFloat(), juce::RectanglePlacement::fillDestination);
-    }
-    
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
@@ -137,6 +119,25 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
     g.setColour (body.darker (0.7f));
     g.fillEllipse (cx - 5, cy - 5, 10, 10);
 }
+
+void Innocenzi1081Editor::paint (juce::Graphics& g)
+{
+    auto bounds = juce::Rectangle<int> (0, 0, 340, 1180);
+    juce::ColourGradient panel (juce::Colour (0xff343e48), 0, 0,
+                                juce::Colour (0xff232b34), 0, 1180, false);
+    g.setGradientFill (panel);
+    g.fillRect (bounds);
+    {
+        static juce::Image bg = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, panelBlueBase64);
+            return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+        }();
+        if (bg.isValid())
+            g.drawImage (bg, bounds.toFloat(), juce::RectanglePlacement::fillDestination);
+    }
+    
 
     // rotating caps aligned on photographed knobs
     for (auto& k : knobs)

@@ -68,36 +68,6 @@ InnocenziAudioToMidiEditor::InnocenziAudioToMidiEditor (InnocenziAudioToMidiProc
 
 InnocenziAudioToMidiEditor::~InnocenziAudioToMidiEditor() { stopTimer(); }
 
-void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
-{
-    static juce::Image bg = []
-    {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
-        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-    }();
-    if (bg.isValid())
-        g.drawImage (bg, juce::Rectangle<float> (0, 0, 760, 430), juce::RectanglePlacement::fillDestination);
-    else
-        g.fillAll (juce::Colour (0xff17181a));
-    // live note over the amber display
-    int note = processor.currentNote.load();
-    float freq = processor.currentFreq.load();
-    g.setColour (juce::Colour (0xcc1a0d02));
-    g.fillRoundedRectangle (juce::Rectangle<float> (438, 128, 150, 118), 8.0f);
-    g.setColour (juce::Colour (0xffffa028));
-    g.setFont (juce::Font (52.0f, juce::Font::bold));
-    juce::String text = note >= 0
-        ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1)
-        : "--";
-    g.drawText (text, 438, 132, 150, 62, juce::Justification::centred);
-    g.setFont (juce::Font (17.0f, juce::Font::bold));
-    g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
-                438, 196, 150, 24, juce::Justification::centred);
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
-    g.drawText ("Note: " + juce::String (processor.noteCount.load()),
-                438, 220, 150, 22, juce::Justification::centred);
-    
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
@@ -133,6 +103,37 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
     g.setColour (body.darker (0.7f));
     g.fillEllipse (cx - 5, cy - 5, 10, 10);
 }
+
+void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
+{
+    static juce::Image bg = []
+    {
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
+        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+    }();
+    if (bg.isValid())
+        g.drawImage (bg, juce::Rectangle<float> (0, 0, 760, 430), juce::RectanglePlacement::fillDestination);
+    else
+        g.fillAll (juce::Colour (0xff17181a));
+    // live note over the amber display
+    int note = processor.currentNote.load();
+    float freq = processor.currentFreq.load();
+    g.setColour (juce::Colour (0xcc1a0d02));
+    g.fillRoundedRectangle (juce::Rectangle<float> (438, 128, 150, 118), 8.0f);
+    g.setColour (juce::Colour (0xffffa028));
+    g.setFont (juce::Font (52.0f, juce::Font::bold));
+    juce::String text = note >= 0
+        ? juce::String (noteNames[note % 12]) + juce::String (note / 12 - 1)
+        : "--";
+    g.drawText (text, 438, 132, 150, 62, juce::Justification::centred);
+    g.setFont (juce::Font (17.0f, juce::Font::bold));
+    g.drawText (freq > 0 ? juce::String (freq, 1) + " Hz" : juce::String(),
+                438, 196, 150, 24, juce::Justification::centred);
+    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    g.drawText ("Note: " + juce::String (processor.noteCount.load()),
+                438, 220, 150, 22, juce::Justification::centred);
+    
 
     // rotating caps aligned on photographed knobs
     for (auto& knob : knobs)

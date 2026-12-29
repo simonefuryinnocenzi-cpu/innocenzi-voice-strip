@@ -100,20 +100,6 @@ void InnocenziMicModellerEditor::resized()
                                              (knobR[i] + 8) * 2, (knobR[i] + 8) * 2);
 }
 
-void InnocenziMicModellerEditor::paint (juce::Graphics& g)
-{
-    static juce::Image bg = []
-    {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, panelBase64);
-        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-    }();
-    if (bg.isValid())
-        g.drawImage (bg, juce::Rectangle<float> (0, 0, 1100, 475),
-                     juce::RectanglePlacement::fillDestination);
-    else
-        g.fillAll (juce::Colour (0xff241a10));
-
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
@@ -149,6 +135,21 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
     g.setColour (body.darker (0.7f));
     g.fillEllipse (cx - 5, cy - 5, 10, 10);
 }
+
+void InnocenziMicModellerEditor::paint (juce::Graphics& g)
+{
+    static juce::Image bg = []
+    {
+        juce::MemoryOutputStream mos;
+        juce::Base64::convertFromBase64 (mos, panelBase64);
+        return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
+    }();
+    if (bg.isValid())
+        g.drawImage (bg, juce::Rectangle<float> (0, 0, 1100, 475),
+                     juce::RectanglePlacement::fillDestination);
+    else
+        g.fillAll (juce::Colour (0xff241a10));
+
 
     // rotating caps + clickable mic/room drawings
     for (int i = 0; i < 5; ++i)
