@@ -7,6 +7,8 @@
 #include "RedSaturator.h"
 #include "GoldLimiter.h"
 #include "ChassisBlack.h"
+#include "KnobPhoto.h"
+#include "KnobRed.h"
 #include "GoldFrame.h"
 #include "LogoInnocenzi.h"
 #include "SilverSolo.h"
@@ -451,83 +453,128 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1650.0f));
-    static juce::Image shell = []
+    auto loadImg = [] (const char* b64)
     {
         juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, chassisBlackBase64);
+        juce::Base64::convertFromBase64 (mos, b64);
         return juce::ImageFileFormat::loadFrom (mos.getData(), mos.getDataSize());
-    }();
+    };
+    static juce::Image shell = loadImg (chassisBlackBase64);
+    static juce::Image knobImg = loadImg (knobPhotoBase64);
+    static juce::Image knobRed = loadImg (knobRedBase64);
     if (shell.isValid())
         g.drawImage (shell, juce::Rectangle<float> (0, 0, 1650, 660),
                      juce::RectanglePlacement::fillDestination);
     else
         g.fillAll (juce::Colour (0xff101112));
-    // our knobs, centred in each section
     static const float secX[7][2] = { {35,261},{261,487},{487,711},{711,936},
                                       {936,1162},{1162,1386},{1386,1615} };
-    static const juce::uint32 knobCols[7] = { 0xff1e2026, 0xff1c4096, 0xff28282c,
-                                              0xff28282c, 0xff2c6ebe, 0xff1e1e22, 0xff1e1e22 };
-    g.setFont (juce::Font (15.0f, juce::Font::bold));
+    static const char* shortLabels[28] = {
+        "Gain","Level","Imped.","Input","Hi Pass","Low Fr.","Low","Mid Fr.","Mid","High","Drive",
+        "Input","Attack","Release","Ratio","Output","Peak","Gain","Mode",
+        "Amount","Freq","Range","Drive","Tone","Mix","Input","Ceiling","Release" };
+    g.setFont (juce::Font (13.0f, juce::Font::bold));
     size_t idx = 0;
     for (int sec = 0; sec < 7; ++sec)
     {
         int count = sectionKnobCounts[sec];
         float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
         int rows = sec == 0 ? count : (count + 1) / 2;
-        float top = sec == 0 ? 250.0f : 380.0f - (rows - 1) * 55.0f;
+        float top = sec == 0 ? 245.0f : 375.0f - (rows - 1) * 58.0f;
         for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
         {
             float cx, cy;
-            if (sec == 0) { cx = cxSec; cy = top + i * 145.0f; }
+            if (sec == 0) { cx = cxSec; cy = top + i * 150.0f; }
             else
             {
                 int row = i / 2;
                 bool pair = (i + 1 < count) || (i % 2 == 1);
-                cx = pair ? cxSec + (i % 2 == 0 ? -52.0f : 52.0f) : cxSec;
-                cy = top + row * 110.0f;
+                cx = pair ? cxSec + (i % 2 == 0 ? -54.0f : 54.0f) : cxSec;
+                cy = top + row * 116.0f;
+            }
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.fillEllipse (cx - 40, cy - 34, 80, 80);
+            g.setColour (juce::Colour (0xff1c1a18));
+            g.fillEllipse (cx - 39, cy - 39, 78, 78);
+            g.setColour (juce::Colour (0xffe6d2aa));
+            g.drawEllipse (cx - 39, cy - 39, 78, 78, 3.0f);
+            bool dark = sec == 0 || sec == 3 || sec == 6;
+            g.setColour (dark ? juce::Colour (0xff141414) : juce::Colours::white);
+            for (int t = 0; t < 11; ++t)
+            {
+                float a = juce::MathConstants<float>::pi * (0.75f + t * 0.15f);
+                g.drawLine (cx + 41 * std::cos (a), cy + 41 * std::sin (a),
+                            cx + 45 * std::cos (a), cy + 45 * std::sin (a), 2.0f);
             }
             double norm = knobs[idx]->slider.valueToProportionOfLength (
                 knobs[idx]->slider.getValue());
-            drawRotatingCap (g, cx, cy, 36.0f, norm,
-                             juce::Colour (knobCols[sec]), juce::Colours::white);
-            bool dark = sec == 0 || sec == 3 || sec == 6;
+            float ang = juce::MathConstants<float>::pi * 0.75f
+                      + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+            juce::Image& img = (sec == 0 && i == 0) ? knobRed : knobImg;
+            if (img.isValid())
+            {
+                juce::Graphics::ScopedSaveState save (g);
+                g.addTransform (juce::AffineTransform::rotation (
+                                    ang + juce::MathConstants<float>::halfPi, cx, cy));
+                g.drawImage (img, juce::Rectangle<float> (cx - 35, cy - 35, 70, 70),
+                             juce::RectanglePlacement::fillDestination);
+            }
+            if (sec == 0 && i == 0)
+            {
+                g.setColour (juce::Colour (0xff0a0a0c));
+                g.drawLine (cx, cy, cx + 29 * std::cos (ang),
+                            cy + 29 * std::sin (ang), 6.0f);
+                g.fillEllipse (cx - 6, cy - 6, 12, 12);
+            }
             g.setColour (dark ? juce::Colour (0xff141414) : juce::Colours::white);
-            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 54,
-                        140, 20, juce::Justification::centred);
+            g.drawText (shortLabels[idx], (int) cx - 50, (int) cy + 52,
+                        100, 18, juce::Justification::centred);
         }
+    }
+    auto ledVu = [&g] (float cx, float cy, float frac)
+    {
+        g.setColour (juce::Colour (0xff08080a));
+        g.fillRoundedRectangle (cx - 82, cy - 30, 164, 60, 8.0f);
+        g.setColour (juce::Colour (0xffe6d2aa));
+        g.drawRoundedRectangle (cx - 82, cy - 30, 164, 60, 8.0f, 3.0f);
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::Colour c = i < 13 ? juce::Colour (0xff3cdc5a)
+                           : i < 17 ? juce::Colour (0xffffc83c)
+                                    : juce::Colour (0xffe63c32);
+            if (i / 20.0f > frac) c = c.withMultipliedBrightness (0.2f);
+            g.setColour (c);
+            g.fillRect (cx - 72 + i * 7.4f, cy - 16, 5.0f, 24.0f);
+        }
+        g.setColour (juce::Colour (0xfff0e6d2));
+        g.setFont (juce::Font (11.0f, juce::Font::bold));
+        g.drawText ("-20        -10        -5         0        +3",
+                    (int) cx - 78, (int) cy + 12, 156, 14,
+                    juce::Justification::centred);
+        g.setFont (juce::Font (13.0f, juce::Font::bold));
+    };
+    ledVu (599, 168, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
+    ledVu (823, 168, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
+    static const float inPos[7][2] = { {78,146},{374,146},{668,596},{823,588},
+                                       {1049,588},{1274,588},{1500,588} };
+    for (int sec = 0; sec < 7; ++sec)
+    {
+        float cx = inPos[sec][0], cy = inPos[sec][1];
         bool on = *processor.apvts.getRawParameterValue (
                       "in" + juce::String (sec)) > 0.5f;
+        g.setColour (juce::Colours::black.withAlpha (0.6f));
+        g.fillEllipse (cx - 14, cy - 10, 28, 28);
+        g.setColour (juce::Colour (0xff1c1a18));
+        g.fillEllipse (cx - 16, cy - 16, 32, 32);
+        g.setColour (juce::Colour (0xffe6d2aa));
+        g.drawEllipse (cx - 16, cy - 16, 32, 32, 2.0f);
         g.setColour (on ? juce::Colour (0xffbe1e28) : juce::Colour (0xff4a4a4a));
-        g.fillEllipse (secX[sec][1] - 34, 92, 28, 28);
-        g.setColour (juce::Colour (0xffffdcb4));
-        g.drawEllipse (secX[sec][1] - 34, 92, 28, 28, 2.0f);
+        g.fillEllipse (cx - 14, cy - 14, 28, 28);
         g.setColour (juce::Colours::white);
-        g.setFont (juce::Font (12.0f, juce::Font::bold));
-        g.drawText ("IN", (int) secX[sec][1] - 34, 98, 28, 16,
+        g.setFont (juce::Font (10.0f, juce::Font::bold));
+        g.drawText ("IN", (int) cx - 14, (int) cy - 6, 28, 12,
                     juce::Justification::centred);
-        g.setFont (juce::Font (15.0f, juce::Font::bold));
     }
-    auto meter = [&g] (float x, float y, float w, float frac)
-    {
-        g.setColour (juce::Colour (0xff0a0a0c));
-        g.fillRoundedRectangle (x, y, w, 34, 6.0f);
-        g.setColour (juce::Colour (0xffffd696));
-        g.drawRoundedRectangle (x, y, w, 34, 6.0f, 2.0f);
-        for (int i = 0; i < 24; ++i)
-        {
-            juce::Colour c = i < 16 ? juce::Colour (0xff3cdc5a)
-                           : i < 20 ? juce::Colour (0xffffc83c)
-                                    : juce::Colour (0xffe63c32);
-            if (i / 24.0f > frac) c = c.withMultipliedBrightness (0.25f);
-            float segW = (w - 12) / 24.0f;
-            g.setColour (c);
-            g.fillRect (x + 6 + i * segW, y + 6, segW * 0.7f, 22.0f);
-        }
-    };
-    float outDb = processor.outputLevelDb.load();
-    meter (650, 36, 360, juce::jlimit (0.0f, 1.0f, (outDb + 20.0f) / 23.0f));
-    meter (505, 548, 190, juce::jlimit (0.0f, 1.0f, processor.gr1176.load() / 20.0f));
-    meter (728, 548, 190, juce::jlimit (0.0f, 1.0f, processor.grLa2a.load() / 20.0f));
 }
 
 void InnocenziVoiceStripAudioProcessorEditor::resized()
@@ -542,22 +589,24 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
     size_t idx = 0;
     for (int sec = 0; sec < 7; ++sec)
     {
+        static const int inPos[7][2] = { {78,146},{374,146},{668,596},{823,588},
+                                         {1049,588},{1274,588},{1500,588} };
         inButtons[sec].setBounds (SB (juce::Rectangle<int> (
-            (int) secX[sec][1] - 36, 90, 32, 32)));
+            inPos[sec][0] - 18, inPos[sec][1] - 18, 36, 36)));
         int count = sectionKnobCounts[sec];
         float cxSec = (secX[sec][0] + secX[sec][1]) * 0.5f;
         int rows = sec == 0 ? count : (count + 1) / 2;
-        float top = sec == 0 ? 250.0f : 380.0f - (rows - 1) * 55.0f;
+        float top = sec == 0 ? 245.0f : 375.0f - (rows - 1) * 58.0f;
         for (int i = 0; i < count && idx < knobs.size(); ++i, ++idx)
         {
             float cx, cy;
-            if (sec == 0) { cx = cxSec; cy = top + i * 145.0f; }
+            if (sec == 0) { cx = cxSec; cy = top + i * 150.0f; }
             else
             {
                 int row = i / 2;
                 bool pair = (i + 1 < count) || (i % 2 == 1);
-                cx = pair ? cxSec + (i % 2 == 0 ? -52.0f : 52.0f) : cxSec;
-                cy = top + row * 110.0f;
+                cx = pair ? cxSec + (i % 2 == 0 ? -54.0f : 54.0f) : cxSec;
+                cy = top + row * 116.0f;
             }
             knobs[idx]->slider.setBounds (SB (juce::Rectangle<int> (
                 (int) cx - 50, (int) cy - 50, 100, 100)));
