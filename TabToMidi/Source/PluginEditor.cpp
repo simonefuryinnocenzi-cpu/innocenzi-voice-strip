@@ -1,3 +1,4 @@
+#include "PanelHyper.h"
 #include "LogoInnocenzi.h"
 #include "PluginEditor.h"
 InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor& p)
@@ -36,7 +37,16 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
 }
 void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
 {
-    g.fillAll (juce::Colour (0xff8e1f24));
+    {
+        juce::MemoryBlock mb;
+        juce::Base64::convertFromBase64 (mb, panelHyperBase64);
+        auto shell = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        if (shell.isValid())
+            g.drawImage (shell, getLocalBounds().toFloat(),
+                         juce::RectanglePlacement::stretchToFit);
+        else
+            g.fillAll (juce::Colour (0xff8e1f24));
+    }
     {
         juce::MemoryBlock mb;
         juce::Base64::convertFromBase64 (mb, logoInnocenziBase64);
