@@ -492,7 +492,7 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                              juce::Colour (knobCols[sec]), juce::Colours::white);
             bool dark = sec == 0 || sec == 3 || sec == 6;
             g.setColour (dark ? juce::Colour (0xff141414) : juce::Colours::white);
-            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 42,
+            g.drawText (knobs[idx]->label.getText(), (int) cx - 70, (int) cy + 54,
                         140, 20, juce::Justification::centred);
         }
         bool on = *processor.apvts.getRawParameterValue (
@@ -562,7 +562,7 @@ void InnocenziVoiceStripAudioProcessorEditor::resized()
             knobs[idx]->slider.setBounds (SB (juce::Rectangle<int> (
                 (int) cx - 50, (int) cy - 50, 100, 100)));
             knobs[idx]->label.setBounds (SB (juce::Rectangle<int> (
-                (int) cx - 70, (int) cy + 42, 140, 20)));
+                (int) cx - 70, (int) cy + 54, 140, 20)));
         }
     }
 }
