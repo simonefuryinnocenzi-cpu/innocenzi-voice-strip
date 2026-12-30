@@ -9,6 +9,23 @@
 // dynamics/ribbons darker with stronger proximity.
 namespace
 {
+// First-order ADAA for asymmetric tanh warmth (antiderivative
+// log(cosh(k(x+bias)))/k), on top of 4x oversampling.
+float logCosh (float z)
+{
+    float a = std::abs (z);
+    return a + std::log1p (std::exp (-2.0f * a)) - 0.6931471805599453f;
+}
+float asymTanhAdaa (float x, float k, float bias, float& prevX)
+{
+    float norm = std::tanh (k * (1.0f + bias)) - std::tanh (k * bias);
+    float dx = x - prevX;
+    float y = (std::abs (dx) < 1.0e-5f || k < 1.0e-4f)
+        ? std::tanh (k * (x + bias))
+        : (logCosh (k * (x + bias)) - logCosh (k * (prevX + bias))) / (k * dx);
+    prevX = x;
+    return (y - std::tanh (k * bias)) / juce::jmax (norm, 1.0e-6f);
+}
 struct Model
 {
     const char* name;
@@ -117,13 +134,6 @@ InnocenziMicModellerProcessor::createLayout()
         juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), 0.0f));
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { "in", 1 }, "In", true));
-    layout.add (std::make_unique<juce::AudioParameterBool> (
-        juce::ParameterID { "roomOn", 1 }, "Room On", false));
-    layout.add (std::make_unique<juce::AudioParameterInt> (
-        juce::ParameterID { "room", 1 }, "Room", 0, 2, 1));
-    layout.add (std::make_unique<juce::AudioParameterFloat> (
-        juce::ParameterID { "dryWet", 1 }, "Dry/Wet",
-        juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 25.0f));
     return layout;
 }
 
@@ -133,13 +143,21 @@ bool InnocenziMicModellerProcessor::isBusesLayoutSupported (const BusesLayout& l
         && ! layouts.getMainOutputChannelSet().isDisabled();
 }
 
-void InnocenziMicModellerProcessor::prepareToPlay (double sr, int)
+void InnocenziMicModellerProcessor::prepareToPlay (double sr, int samplesPerBlock)
 {
-    sampleRate = sr;
+    baseSampleRate = sr;
+    sampleRate = sr * 4.0;
     currentModel = -1;
-    currentRoom = -1;
-    predelayBuf.assign ((size_t) (sr * 0.25), 0.0f);
-    predelayPos = 0;
+    currentAmount = -1.0f;
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    oversampler.initProcessing ((size_t) preparedBlockSize);
+    oversampler.reset();
+    setLatencySamples (juce::roundToInt (oversampler.getLatencyInSamples()));
+    monoScratch.setSize (2, preparedBlockSize);
+    for (auto& ch : adaaPrev) for (auto& v : ch) v = 0.0f;
+    airLp[0] = airLp[1] = 0.0f;
+    micTxLf[0] = micTxLf[1] = 0.0f;
+    envFast[0] = envFast[1] = envSlow[0] = envSlow[1] = 0.0f;
 }
 
 void InnocenziMicModellerProcessor::updateModel (int model, float amount, float proximityDb)
@@ -161,8 +179,44 @@ void InnocenziMicModellerProcessor::updateModel (int model, float amount, float 
 void InnocenziMicModellerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-    if (! *apvts.getRawParameterValue ("in"))
-        return;
+    const int numSamples = buffer.getNumSamples();
+    if (numSamples > preparedBlockSize)
+    {
+        preparedBlockSize = numSamples;
+        oversampler.initProcessing ((size_t) preparedBlockSize);
+        oversampler.reset();
+    }
+    auto runOversampled = [this] (juce::AudioBuffer<float>& buf)
+    {
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (buf));
+        if (*apvts.getRawParameterValue ("in") > 0.5f)
+        {
+            float* ptrs[2] = { osBlock.getChannelPointer (0), osBlock.getChannelPointer (1) };
+            juce::AudioBuffer<float> osBuffer (ptrs, 2, (int) osBlock.getNumSamples());
+            processChain (osBuffer);
+        }
+        auto outBlock = juce::dsp::AudioBlock<float> (buf);
+        oversampler.processSamplesDown (outBlock);
+    };
+    if (buffer.getNumChannels() >= 2)
+        runOversampled (buffer);
+    else if (buffer.getNumChannels() == 1)
+    {
+        if (monoScratch.getNumSamples() < numSamples)
+            monoScratch.setSize (2, numSamples, false, false, true);
+        monoScratch.copyFrom (0, 0, buffer, 0, 0, numSamples);
+        monoScratch.copyFrom (1, 0, buffer, 0, 0, numSamples);
+        juce::AudioBuffer<float> stereoView (monoScratch.getArrayOfWritePointers(), 2, numSamples);
+        runOversampled (stereoView);
+        buffer.copyFrom (0, 0, monoScratch, 0, 0, numSamples);
+    }
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
+        buffer.clear (ch, 0, numSamples);
+}
+
+void InnocenziMicModellerProcessor::processChain (juce::AudioBuffer<float>& buffer)
+{
+    sampleRate = baseSampleRate * 4.0;
     int model = (int) *apvts.getRawParameterValue ("model");
     float amount = *apvts.getRawParameterValue ("amount");
     float prox = *apvts.getRawParameterValue ("proximity");
@@ -185,15 +239,15 @@ void InnocenziMicModellerProcessor::processBlock (juce::AudioBuffer<float>& buff
     for (int ch = 0; ch < channels; ++ch)
     {
         float* data = buffer.getWritePointer (ch);
-        float hpState = 0.0f;
+        float airAlpha = 1.0f - (float) std::exp (-2.0 * juce::MathConstants<double>::pi * 10000.0 / sampleRate);
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
             float x = data[i];
             for (auto& b : bands) x = b.process (x, ch);
             x = proximityFilter.process (x, ch);
             // air: gentle HF lift above ~10kHz via one-pole difference
-            hpState += 0.18f * (x - hpState);
-            x += (x - hpState) * airGain * 0.6f;
+            airLp[ch] += airAlpha * (x - airLp[ch]);
+            x += (x - airLp[ch]) * airGain * 0.6f;
             // transient character: fast vs slow envelope difference
             float ax = std::abs (x);
             envFast[ch] = fastCoef * envFast[ch] + (1 - fastCoef) * ax;
@@ -205,75 +259,19 @@ void InnocenziMicModellerProcessor::processBlock (juce::AudioBuffer<float>& buff
             {
                 float drive = 1.0f + warmth * 1.6f;
                 float bias = warmth * 0.12f;
-                x = (std::tanh (drive * (x + bias)) - std::tanh (drive * bias))
-                    / std::tanh (drive * 0.9f) * 0.9f;
+                x = asymTanhAdaa (x, drive, bias, adaaPrev[ch][0])
+                    * std::tanh (drive) / std::tanh (drive * 0.9f) * 0.9f;
+                // second stage: output transformer / tube makeup
+                x = asymTanhAdaa (x, 0.35f + warmth * 0.7f, bias * 0.6f, adaaPrev[ch][1]);
+                // transformer core: LF saturates first, scaled by model warmth
+                float txC = (float) std::exp (-1.0 / (0.00065 * sampleRate));
+                micTxLf[ch] = txC * micTxLf[ch] + (1.0f - txC) * x;
+                float txHf = x - micTxLf[ch];
+                x = asymTanhAdaa (micTxLf[ch] * (1.0f + warmth * 1.3f),
+                                  0.5f + warmth * 1.2f, 0.06f, adaaPrev[ch][2]) * 0.94f
+                  + asymTanhAdaa (txHf, 0.3f + warmth * 0.5f, 0.02f, adaaPrev[ch][3]);
             }
             data[i] = x * outGain;
-        }
-    }
-    // ---- Room simulation (Sunset Sound / Abbey Road / Sound City) ----
-    if (*apvts.getRawParameterValue ("roomOn") || *apvts.getRawParameterValue ("dryWet") > 0.5f)
-    {
-        struct RoomPreset { double sizeScale; double rt60; float damping; double predelayMs; float brightness; };
-        // Sunset chamber 15x5x5 ft, decay ~3.5s, bright reflective paint;
-        // Abbey Road Studio Two large live room, RT60 ~0.9s + tiled chamber bloom;
-        // Sound City Studio A 32x24x14 ft concrete/wood, RT60 ~1.8s.
-        static const RoomPreset rooms[3] = {
-            { 0.55, 3.2, 0.28f, 8.0,  0.85f },  // Sunset Sound chamber
-            { 1.45, 1.6, 0.42f, 28.0, 0.65f },  // Abbey Road Studio Two
-            { 1.00, 1.9, 0.35f, 18.0, 0.75f },  // Sound City Studio A
-        };
-        int roomIdx = juce::jlimit (0, 2, (int) *apvts.getRawParameterValue ("room"));
-        const RoomPreset& rp = rooms[roomIdx];
-        if (roomIdx != currentRoom)
-        {
-            static const double baseMs[8] = { 29.7, 37.1, 41.1, 43.7, 47.3, 53.9, 59.3, 67.7 };
-            for (int i = 0; i < 8; ++i)
-            {
-                size_t len = (size_t) juce::jmax (16.0, baseMs[i] * rp.sizeScale * sampleRate / 1000.0);
-                roomLines[(size_t)i].buf.assign (len, 0.0f);
-                roomLines[(size_t)i].pos = 0;
-                roomLines[(size_t)i].lp = 0.0f;
-            }
-            currentRoom = roomIdx;
-        }
-        float wet = *apvts.getRawParameterValue ("dryWet") / 100.0f;
-        float dryGain = std::cos (wet * juce::MathConstants<float>::halfPi);
-        float wetGain = std::sin (wet * juce::MathConstants<float>::halfPi);
-        size_t preLen = (size_t) juce::jlimit (1.0, (double) predelayBuf.size() - 1,
-                                               rp.predelayMs * sampleRate / 1000.0);
-        int n = buffer.getNumSamples();
-        for (int i = 0; i < n; ++i)
-        {
-            float inL = buffer.getSample (0, i);
-            float inR = channels > 1 ? buffer.getSample (1, i) : inL;
-            float mono = 0.5f * (inL + inR);
-            float delayed = predelayBuf[(predelayPos + predelayBuf.size() - preLen) % predelayBuf.size()];
-            predelayBuf[predelayPos] = mono;
-            predelayPos = (predelayPos + 1) % predelayBuf.size();
-            float outs[8];
-            float sum = 0.0f;
-            for (int k = 0; k < 8; ++k)
-            {
-                auto& line = roomLines[(size_t)k];
-                outs[k] = line.buf[line.pos];
-                sum += outs[k];
-            }
-            float feedbackBase = (float) std::pow (10.0, -3.0 * 0.045 * rp.sizeScale / rp.rt60);
-            for (int k = 0; k < 8; ++k)
-            {
-                auto& line = roomLines[(size_t)k];
-                float mixed = (2.0f * outs[k] - sum * 0.25f); // Householder-ish mix
-                line.lp += (1.0f - rp.damping) * (mixed - line.lp);
-                float bright = mixed * rp.brightness + line.lp * (1.0f - rp.brightness);
-                line.buf[line.pos] = delayed * 0.35f + bright * feedbackBase;
-                line.pos = (line.pos + 1) % line.buf.size();
-            }
-            float wetL = 0.25f * (outs[0] + outs[2] + outs[4] + outs[6]);
-            float wetR = 0.25f * (outs[1] + outs[3] + outs[5] + outs[7]);
-            buffer.setSample (0, i, inL * dryGain + wetL * wetGain * 1.6f);
-            if (channels > 1)
-                buffer.setSample (1, i, inR * dryGain + wetR * wetGain * 1.6f);
         }
     }
 }

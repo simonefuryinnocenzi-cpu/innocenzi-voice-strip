@@ -24,10 +24,6 @@ private:
     };
     std::vector<std::unique_ptr<Knob>> knobs;
     juce::ToggleButton inBtn { "IN" };
-    juce::ComboBox roomBox;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> roomAtt;
-    juce::ToggleButton roomOnBtn { "ROOM" };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> roomOnAtt;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> inAtt;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziMicModellerEditor)
 };

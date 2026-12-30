@@ -74,16 +74,14 @@ InnocenziAudioToMidiEditor::~InnocenziAudioToMidiEditor() { stopTimer(); }
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
+    // Flat knob: solid disc, tick ring, pointer line. No extrusion,
+    // no drop shadow, no dome shading.
     float ang = juce::MathConstants<float>::pi * 0.75f
               + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillEllipse (cx - r + 3, cy - r + 9, r * 2, r * 2);
-    for (int i = 8; i >= 1; --i)
-    {
-        g.setColour (body.darker (0.55f));
-        g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
-    }
-    // knurled edge rotates with the knob
+    g.setColour (body);
+    g.fillEllipse (cx - r, cy - r, r * 2, r * 2);
+    g.setColour (body.brighter (0.35f));
+    g.drawEllipse (cx - r, cy - r, r * 2, r * 2, 2.0f);
     for (int i = 0; i < 36; ++i)
     {
         float a = ang + i * juce::MathConstants<float>::twoPi / 36.0f;
@@ -91,16 +89,6 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
         g.drawLine (cx + (r - 4) * std::cos (a), cy + (r - 4) * std::sin (a),
                     cx + r * std::cos (a), cy + r * std::sin (a), 2.0f);
     }
-    juce::ColourGradient dome (body.brighter (0.65f), cx - r * 0.45f, cy - r * 0.65f,
-                               body.darker (0.45f), cx + r * 0.55f, cy + r * 0.75f, false);
-    g.setGradientFill (dome);
-    g.fillEllipse (cx - r + 3, cy - r + 3, (r - 3) * 2, (r - 3) * 2);
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.fillEllipse (cx - r * 0.52f, cy - r + 7, r * 0.85f, r * 0.36f);
-    // pointer fin fixed to the cap, exactly through centre
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawLine (cx + 1.5f, cy + 1.5f, cx + (r - 7) * std::cos (ang) + 1.5f,
-                cy + (r - 7) * std::sin (ang) + 1.5f, 7.0f);
     g.setColour (pointerColour);
     g.drawLine (cx, cy, cx + (r - 7) * std::cos (ang), cy + (r - 7) * std::sin (ang), 6.0f);
     g.setColour (body.darker (0.7f));
@@ -108,13 +96,11 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 }
 
 
+// Flat italic lettering: single pass, no extrusion/shadow layers.
 static void drawEngraved (juce::Graphics& g, const juce::String& text,
                           juce::Rectangle<int> area, juce::Colour colour,
                           juce::Justification just = juce::Justification::centred)
 {
-    for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (text, area.translated (i, i), just); }
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.drawText (text, area.translated (0, -1), just);
     g.setColour (colour);
     g.drawText (text, area, just);
 }
@@ -177,8 +163,6 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
     for (int i = 0; i < 6 && i < (int) knobs.size(); ++i)
     {
         float cx = 82.0f + i * 118.0f, cy = 302.0f;
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillEllipse (cx - 40, cy - 34, 80, 80);
         g.setColour (juce::Colour (0xff1c1a18));
         g.fillEllipse (cx - 39, cy - 39, 78, 78);
         g.setColour (juce::Colour (0xffe6d2aa));
@@ -236,19 +220,6 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xffffd28a));
         g.drawText (juce::String ((int) bpmSlider.getValue()), 368, 388, 52, 24,
                     juce::Justification::centredLeft);
-    }
-    // lacquer gloss + vignette: everything seated in the shell
-    {
-        juce::Path gloss;
-        gloss.addQuadrilateral (0, 0, 420, 0, 180, 430, 0, 430);
-        g.setColour (juce::Colours::white.withAlpha (0.07f));
-        g.fillPath (gloss);
-        juce::Path gloss2;
-        gloss2.addQuadrilateral (520, 0, 640, 0, 400, 430, 300, 430);
-        g.setColour (juce::Colours::white.withAlpha (0.045f));
-        g.fillPath (gloss2);
-        g.setColour (juce::Colours::black.withAlpha (0.18f));
-        g.drawRoundedRectangle (4, 4, 752, 422, 14.0f, 6.0f);
     }
 }
 

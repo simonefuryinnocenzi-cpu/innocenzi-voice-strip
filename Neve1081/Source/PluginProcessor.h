@@ -48,7 +48,16 @@ public:
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
-    double sr = 44100.0;
+    // 4x oversampling (polyphase IIR half-band stages, integer latency
+    // reported to the host); whole circuit chain runs at 4x in processChain.
+    juce::dsp::Oversampling<float> oversampler {
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false, true };
+    juce::AudioBuffer<float> monoScratch;
+    int preparedBlockSize = 0;
+    double baseSampleRate = 44100.0;
+    void processChain (juce::AudioBuffer<float>& buffer);
+    double sr = 44100.0; // = 4x base rate inside processChain
+    float adaaPrev[2][9] = {};
     Biquad filt[2][6];
     float inTxLf[2] = {0,0}, outTxLf[2] = {0,0}, hfSoft[2] = {0,0};
     float vuEnv = 0.0f;

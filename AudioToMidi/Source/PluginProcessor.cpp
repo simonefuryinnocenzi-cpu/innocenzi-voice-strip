@@ -3,6 +3,23 @@
 #include "PluginEditor.h"
 #include <cmath>
 
+// First-order ADAA asymmetric tanh (antiderivative log(cosh(k(x+bias)))/k)
+static float logCosh (float z)
+{
+    float a = std::abs (z);
+    return a + std::log1p (std::exp (-2.0f * a)) - 0.6931471805599453f;
+}
+static float asymTanhAdaa (float x, float k, float bias, float& prevX)
+{
+    float norm = std::tanh (k * (1.0f + bias)) - std::tanh (k * bias);
+    float dx = x - prevX;
+    float y = (std::abs (dx) < 1.0e-5f || k < 1.0e-4f)
+        ? std::tanh (k * (x + bias))
+        : (logCosh (k * (x + bias)) - logCosh (k * (prevX + bias))) / (k * dx);
+    prevX = x;
+    return (y - std::tanh (k * bias)) / juce::jmax (norm, 1.0e-6f);
+}
+
 static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout()
 {
     using R = juce::NormalisableRange<float>;
@@ -35,9 +52,15 @@ bool InnocenziAudioToMidiProcessor::isBusesLayoutSupported (const BusesLayout& l
         && ! layouts.getMainInputChannelSet().isDisabled();
 }
 
-void InnocenziAudioToMidiProcessor::prepareToPlay (double sampleRate, int)
+void InnocenziAudioToMidiProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     sr = sampleRate;
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    oversampler.initProcessing ((size_t) preparedBlockSize);
+    oversampler.reset();
+    monoScratch.setSize (1, preparedBlockSize);
+    txLf = hfLp = 0.0f;
+    adaaPrev[0] = adaaPrev[1] = adaaPrev[2] = 0.0f;
     ring.assign (4096, 0.0f);
     ringPos = 0;
     sinceAnalysis = 0;
@@ -116,13 +139,50 @@ void InnocenziAudioToMidiProcessor::processBlock (juce::AudioBuffer<float>& buff
     const int transpose = (int) param ("transpose");
     const int holdSamples = (int) (param ("hold") * 0.001 * sr);
 
+    // --- analogue input stage on the analysis signal (4x oversampled) ---
+    if (numSamples > preparedBlockSize)
+    {
+        preparedBlockSize = numSamples;
+        oversampler.initProcessing ((size_t) preparedBlockSize);
+        oversampler.reset();
+    }
+    if (monoScratch.getNumSamples() < numSamples)
+        monoScratch.setSize (1, numSamples, false, false, true);
+    {
+        float* monoData = monoScratch.getWritePointer (0);
+        for (int i = 0; i < numSamples; ++i)
+        {
+            float mono = 0.0f;
+            for (int ch = 0; ch < numCh; ++ch)
+                mono += buffer.getSample (ch, i);
+            monoData[i] = mono / (float) juce::jmax (1, numCh);
+        }
+        juce::AudioBuffer<float> monoView (monoScratch.getArrayOfWritePointers(), 1, numSamples);
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (monoView));
+        float* os = osBlock.getChannelPointer (0);
+        const double osSr = sr * 4.0;
+        const float txC = (float) std::exp (-1.0 / (0.00065 * osSr));  // ~245 Hz split
+        const float hfC = (float) std::exp (-1.0 / (0.000012 * osSr)); // soft top end
+        for (size_t i = 0; i < osBlock.getNumSamples(); ++i)
+        {
+            float s = os[i];
+            // input transformer: LF core saturation first
+            txLf = txC * txLf + (1.0f - txC) * s;
+            float hf = s - txLf;
+            s = asymTanhAdaa (txLf * 1.25f, 0.7f, 0.07f, adaaPrev[0]) * 0.94f
+              + asymTanhAdaa (hf, 0.45f, 0.03f, adaaPrev[1]);
+            // preamp stage: gentle asymmetric warmth, fundamental emphasis
+            s = asymTanhAdaa (s, 0.55f, 0.08f, adaaPrev[2]);
+            hfLp = hfC * hfLp + (1.0f - hfC) * s;
+            os[i] = s * 0.85f + hfLp * 0.15f;
+        }
+        auto outBlock = juce::dsp::AudioBlock<float> (monoView);
+        oversampler.processSamplesDown (outBlock);
+    }
     float peak = 0.0f;
     for (int i = 0; i < numSamples; ++i)
     {
-        float mono = 0.0f;
-        for (int ch = 0; ch < numCh; ++ch)
-            mono += buffer.getSample (ch, i);
-        mono /= (float) juce::jmax (1, numCh);
+        float mono = monoScratch.getSample (0, i);
         peak = juce::jmax (peak, std::abs (mono));
         ring[(size_t) ringPos] = mono;
         ringPos = (ringPos + 1) % (int) ring.size();

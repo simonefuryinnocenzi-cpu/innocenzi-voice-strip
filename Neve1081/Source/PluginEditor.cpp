@@ -88,16 +88,14 @@ void Innocenzi1081Editor::resized()
 static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, double norm,
                              juce::Colour body, juce::Colour pointerColour)
 {
+    // Flat knob: solid disc, tick ring, pointer line. No extrusion,
+    // no drop shadow, no dome shading.
     float ang = juce::MathConstants<float>::pi * 0.75f
               + (float) norm * juce::MathConstants<float>::pi * 1.5f;
-    g.setColour (juce::Colours::black.withAlpha (0.65f));
-    g.fillEllipse (cx - r + 3, cy - r + 9, r * 2, r * 2);
-    for (int i = 8; i >= 1; --i)
-    {
-        g.setColour (body.darker (0.55f));
-        g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
-    }
-    // knurled edge rotates with the knob
+    g.setColour (body);
+    g.fillEllipse (cx - r, cy - r, r * 2, r * 2);
+    g.setColour (body.brighter (0.35f));
+    g.drawEllipse (cx - r, cy - r, r * 2, r * 2, 2.0f);
     for (int i = 0; i < 36; ++i)
     {
         float a = ang + i * juce::MathConstants<float>::twoPi / 36.0f;
@@ -105,16 +103,6 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
         g.drawLine (cx + (r - 4) * std::cos (a), cy + (r - 4) * std::sin (a),
                     cx + r * std::cos (a), cy + r * std::sin (a), 2.0f);
     }
-    juce::ColourGradient dome (body.brighter (0.65f), cx - r * 0.45f, cy - r * 0.65f,
-                               body.darker (0.45f), cx + r * 0.55f, cy + r * 0.75f, false);
-    g.setGradientFill (dome);
-    g.fillEllipse (cx - r + 3, cy - r + 3, (r - 3) * 2, (r - 3) * 2);
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.fillEllipse (cx - r * 0.52f, cy - r + 7, r * 0.85f, r * 0.36f);
-    // pointer fin fixed to the cap, exactly through centre
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawLine (cx + 1.5f, cy + 1.5f, cx + (r - 7) * std::cos (ang) + 1.5f,
-                cy + (r - 7) * std::sin (ang) + 1.5f, 7.0f);
     g.setColour (pointerColour);
     g.drawLine (cx, cy, cx + (r - 7) * std::cos (ang), cy + (r - 7) * std::sin (ang), 6.0f);
     g.setColour (body.darker (0.7f));
@@ -122,13 +110,11 @@ static void drawRotatingCap (juce::Graphics& g, float cx, float cy, float r, dou
 }
 
 
+// Flat italic lettering: single pass, no extrusion/shadow layers.
 static void drawEngraved (juce::Graphics& g, const juce::String& text,
                           juce::Rectangle<int> area, juce::Colour colour,
                           juce::Justification just = juce::Justification::centred)
 {
-    for (int i = 3; i >= 1; --i) { g.setColour (juce::Colours::black.withAlpha (0.55f)); g.drawText (text, area.translated (i, i), just); }
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.drawText (text, area.translated (0, -1), just);
     g.setColour (colour);
     g.drawText (text, area, just);
 }
@@ -137,9 +123,7 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 340.0f));
     auto bounds = juce::Rectangle<int> (0, 0, 340, 1180);
-    juce::ColourGradient panel (juce::Colour (0xff343e48), 0, 0,
-                                juce::Colour (0xff232b34), 0, 1180, false);
-    g.setGradientFill (panel);
+    g.setColour (juce::Colour (0xff343e48));
     g.fillRect (bounds);
     {
         static juce::Image bg = []
@@ -153,34 +137,16 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     }
     
 
-    // raised panel bevel: light top/left, shade bottom/right
-    g.setColour (juce::Colours::white.withAlpha (0.35f));
-    g.drawRoundedRectangle (bounds.reduced (3).toFloat(), 10.0f, 2.5f);
-    g.setColour (juce::Colours::black.withAlpha (0.55f));
-    g.drawRoundedRectangle (bounds.reduced (7).toFloat(), 9.0f, 3.0f);
-    // knob drop shadows + extruded side walls (3D depth under sliders)
+    // flat knobs over the blue grunge panel: solid discs, no shadow/extrusion
     for (auto& k : knobs)
     {
         float cx = (float) k->x, cy = (float) k->y, r = (float) k->r;
-        g.setColour (juce::Colours::black.withAlpha (0.75f));
-        g.fillEllipse (cx - r + 5, cy - r + 17, r * 2 + 2, r * 2 + 2);
-        g.setColour (juce::Colours::black.withAlpha (0.55f));
-        g.fillEllipse (cx - r + 2, cy - r + 11, r * 2, r * 2);
-        for (int i = 13; i >= 1; --i)
-        {
-            g.setColour (juce::Colour (0xff1e2026));
-            g.fillEllipse (cx - r, cy - r + (float) i, r * 2, r * 2);
-        }
-        juce::ColourGradient dome (k->colour.brighter (0.75f), cx - r * 0.4f, cy - r * 0.6f,
-                                   k->colour.darker (0.8f), cx + r * 0.5f, cy + r * 0.7f, false);
-        g.setGradientFill (dome);
-        g.fillEllipse (cx - r + 7, cy - r + 7, (r - 7) * 2, (r - 7) * 2);
-        g.setColour (juce::Colours::white.withAlpha (0.45f));
-        g.fillEllipse (cx - r * 0.5f, cy - r + 10, r * 0.85f, r * 0.4f);
-        g.setColour (juce::Colours::white.withAlpha (0.55f));
-        g.drawEllipse (cx - r + 3, cy - r + 3, (r - 3) * 2, (r - 3) * 2, 3.0f);
-        g.setColour (juce::Colours::black.withAlpha (0.5f));
-        g.drawEllipse (cx - r + 1, cy - r + 8, (r - 1) * 2, (r - 1) * 2, 3.0f);
+        g.setColour (k->colour);
+        g.fillEllipse (cx - r, cy - r, r * 2, r * 2);
+        g.setColour (k->colour.darker (0.45f));
+        g.drawEllipse (cx - r, cy - r, r * 2, r * 2, 2.5f);
+        g.setColour (k->colour.brighter (0.25f));
+        g.drawEllipse (cx - r + 6, cy - r + 6, (r - 6) * 2, (r - 6) * 2, 1.5f);
     }
     // corner screws
     for (auto pt : { juce::Point<int>(26,26), {314,26}, {26,1154}, {314,1154} })
@@ -264,11 +230,6 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
             g.setColour (rng.nextBool() ? juce::Colour (0xfffffaeb).withAlpha (0.05f + rng.nextFloat() * 0.2f)
                                         : juce::Colours::black.withAlpha (0.05f + rng.nextFloat() * 0.2f));
             g.fillRect (rng.nextFloat() * 340.0f, rng.nextFloat() * 1180.0f, 1.3f, 1.3f);
-        }
-        for (int i = 0; i < 4; ++i) // rubbed bright edges
-        {
-            g.setColour (juce::Colour (0xffebe6d7).withAlpha (0.10f - i * 0.02f));
-            g.drawRoundedRectangle (bounds.reduced (4 + i).toFloat(), 12.0f, 2.0f);
         }
     }
     g.setColour (juce::Colour (0xffebebe6));

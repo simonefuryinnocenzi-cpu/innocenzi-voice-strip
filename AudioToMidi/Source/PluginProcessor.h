@@ -41,6 +41,16 @@ public:
 private:
     float param (const char* id) const { return apvts.getRawParameterValue (id)->load(); }
     double sr = 44100.0;
+    // Analogue input stage modelling (analysis path only; the audible
+    // passthrough is untouched, so no latency is reported): 4x
+    // oversampled input transformer + preamp saturation before YIN,
+    // which thickens the fundamental and stabilises pitch tracking.
+    juce::dsp::Oversampling<float> oversampler {
+        1, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false, true };
+    juce::AudioBuffer<float> monoScratch;
+    int preparedBlockSize = 0;
+    float txLf = 0.0f, hfLp = 0.0f;
+    float adaaPrev[3] = {};
     std::vector<float> ring;
     int ringPos = 0;
     int sinceAnalysis = 0;

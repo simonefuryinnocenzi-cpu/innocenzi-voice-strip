@@ -52,16 +52,21 @@ private:
     static constexpr int kBands = 8;
     std::array<Biquad, kBands> bands;
     Biquad proximityFilter;
-    double sampleRate = 44100.0;
+    // 4x oversampling (polyphase IIR half-band stages, integer latency
+    // reported to the host); whole circuit chain runs at 4x in processChain.
+    juce::dsp::Oversampling<float> oversampler {
+        2, 2, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false, true };
+    juce::AudioBuffer<float> monoScratch;
+    int preparedBlockSize = 0;
+    double baseSampleRate = 44100.0;
+    void processChain (juce::AudioBuffer<float>& buffer);
+    double sampleRate = 44100.0; // = 4x base rate inside processChain
+    float adaaPrev[2][4] = {};
+    float airLp[2] = {};
+    float micTxLf[2] = {}; // output transformer LF flux (tube/dynamic models)
     int currentModel = -1;
     float currentAmount = -1.0f;
     float envFast[2] = {}, envSlow[2] = {};
-    // Room simulation: feedback delay network tuned per studio
-    struct RoomLine { std::vector<float> buf; size_t pos = 0; float lp = 0.0f; };
-    std::array<RoomLine, 8> roomLines;
-    std::vector<float> predelayBuf;
-    size_t predelayPos = 0;
-    int currentRoom = -1;
     void updateModel (int model, float amount, float proximityDb);
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziMicModellerProcessor)
 };

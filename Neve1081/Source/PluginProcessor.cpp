@@ -21,11 +21,29 @@ float asymTanh (float x, float k, float bias)
 // Push-pull pair (BA340: BC441/BC461 complementary): symmetric transfer
 // with a soft crossover notch -> predominantly odd harmonics that grow
 // at low level, the class A/B signature.
-float pushPull (float x, float k, float crossover)
+// First-order ADAA for the asymmetric tanh (see Voice Strip): exact
+// average of the curve over the sample interval via its antiderivative
+// log(cosh(k(x+bias)))/k, on top of 4x oversampling.
+float logCosh (float z)
+{
+    float a = std::abs (z);
+    return a + std::log1p (std::exp (-2.0f * a)) - 0.6931471805599453f;
+}
+float asymTanhAdaa (float x, float k, float bias, float& prevX)
+{
+    float norm = std::tanh (k * (1.0f + bias)) - std::tanh (k * bias);
+    float dx = x - prevX;
+    float y = (std::abs (dx) < 1.0e-5f || k < 1.0e-4f)
+        ? std::tanh (k * (x + bias))
+        : (logCosh (k * (x + bias)) - logCosh (k * (prevX + bias))) / (k * dx);
+    prevX = x;
+    return (y - std::tanh (k * bias)) / juce::jmax (norm, 1.0e-6f);
+}
+float pushPull (float x, float k, float crossover, float& prevX)
 {
     float dead = crossover * std::tanh (x / juce::jmax (crossover, 1.0e-5f));
     float y = x - dead * 0.35f;
-    return asymTanh (y, k, 0.012f); // slight device mismatch -> a little 2nd
+    return asymTanhAdaa (y, k, 0.012f, prevX); // slight device mismatch -> a little 2nd
 }
 void setPeaking (Innocenzi1081Processor::Biquad& b, double sr, float freq, float q, float gainDb);
 } // namespace
@@ -76,9 +94,16 @@ Innocenzi1081Processor::Innocenzi1081Processor()
 {
 }
 
-void Innocenzi1081Processor::prepareToPlay (double sampleRate, int)
+void Innocenzi1081Processor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
-    sr = sampleRate;
+    baseSampleRate = sampleRate;
+    sr = sampleRate * 4.0;
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    oversampler.initProcessing ((size_t) preparedBlockSize);
+    oversampler.reset();
+    setLatencySamples (juce::roundToInt (oversampler.getLatencyInSamples()));
+    monoScratch.setSize (2, preparedBlockSize);
+    for (auto& ch : adaaPrev) for (auto& v : ch) v = 0.0f;
     for (auto& ch : filt) for (auto& f : ch) f = Biquad();
     inTxLf[0]=inTxLf[1]=outTxLf[0]=outTxLf[1]=hfSoft[0]=hfSoft[1]=0.0f;
 }
@@ -122,6 +147,44 @@ void coeffs (Innocenzi1081Processor::Biquad& b, double sr, float freq, float q,
 void Innocenzi1081Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    const int numSamples = buffer.getNumSamples();
+    if (numSamples > preparedBlockSize)
+    {
+        preparedBlockSize = numSamples;
+        oversampler.initProcessing ((size_t) preparedBlockSize);
+        oversampler.reset();
+    }
+    if (buffer.getNumChannels() >= 2)
+    {
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (buffer));
+        float* ptrs[2] = { osBlock.getChannelPointer (0), osBlock.getChannelPointer (1) };
+        juce::AudioBuffer<float> osBuffer (ptrs, 2, (int) osBlock.getNumSamples());
+        processChain (osBuffer);
+        auto outBlock = juce::dsp::AudioBlock<float> (buffer);
+        oversampler.processSamplesDown (outBlock);
+    }
+    else if (buffer.getNumChannels() == 1)
+    {
+        if (monoScratch.getNumSamples() < numSamples)
+            monoScratch.setSize (2, numSamples, false, false, true);
+        monoScratch.copyFrom (0, 0, buffer, 0, 0, numSamples);
+        monoScratch.copyFrom (1, 0, buffer, 0, 0, numSamples);
+        juce::AudioBuffer<float> stereoView (monoScratch.getArrayOfWritePointers(), 2, numSamples);
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (stereoView));
+        float* ptrs[2] = { osBlock.getChannelPointer (0), osBlock.getChannelPointer (1) };
+        juce::AudioBuffer<float> osBuffer (ptrs, 2, (int) osBlock.getNumSamples());
+        processChain (osBuffer);
+        auto outBlock = juce::dsp::AudioBlock<float> (stereoView);
+        oversampler.processSamplesDown (outBlock);
+        buffer.copyFrom (0, 0, monoScratch, 0, 0, numSamples);
+    }
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
+        buffer.clear (ch, 0, numSamples);
+}
+
+void Innocenzi1081Processor::processChain (juce::AudioBuffer<float>& buffer)
+{
+    sr = baseSampleRate * 4.0;
     const int numSamples = buffer.getNumSamples();
     const int numCh = juce::jmin (2, buffer.getNumChannels());
     if (numCh == 0) return;
@@ -180,9 +243,9 @@ void Innocenzi1081Processor::processBlock (juce::AudioBuffer<float>& buffer, juc
             // Hysteresis-ish asymmetry -> 2nd harmonic, grows with level.
             inTxLf[ch] = txLfC * inTxLf[ch] + (1 - txLfC) * s;
             float hf = s - inTxLf[ch];
-            float lfSat = asymTanh (inTxLf[ch] * (1.0f + drive * 1.8f),
-                                    0.55f + drive * 1.6f, 0.09f);
-            float hfSat = asymTanh (hf, 0.45f + drive * 1.0f, 0.05f);
+            float lfSat = asymTanhAdaa (inTxLf[ch] * (1.0f + drive * 1.8f),
+                                    0.55f + drive * 1.6f, 0.09f, adaaPrev[ch][0]);
+            float hfSat = asymTanhAdaa (hf, 0.45f + drive * 1.0f, 0.05f, adaaPrev[ch][1]);
             s = lfSat * 0.92f + hfSat;
             // Impedance loading: 300 Ohm loads the mic, darker/thicker;
             // 1200 Ohm opens the top.
@@ -197,13 +260,19 @@ void Innocenzi1081Processor::processBlock (juce::AudioBuffer<float>& buffer, juc
             s *= preGain;
             float k = 0.5f + drive * 2.8f;
             float bias = 0.11f - drive * 0.05f;
-            s = asymTanh (s, k, bias);
-            s = pushPull (s, 0.45f + drive * 1.2f, 0.012f + drive * 0.02f);
+            s = asymTanhAdaa (s, k, bias, adaaPrev[ch][2]);
+            s = pushPull (s, 0.45f + drive * 1.2f, 0.012f + drive * 0.02f, adaaPrev[ch][3]);
+            // BA338 emitter-follower output: gentle asymmetric loading
+            s = asymTanhAdaa (s, 0.3f + drive * 0.6f, 0.04f, adaaPrev[ch][7]);
 
             // ---- EQ (still slightly coloured when out, as hardware) ----
             if (eqIn)
+            {
                 for (int fIdx = 0; fIdx < 6; ++fIdx)
                     s = filt[ch][fIdx].process (s);
+                // EQ inductor cores: faint saturation, grows with level
+                s = asymTanhAdaa (s, 0.35f + drive * 0.7f, 0.03f, adaaPrev[ch][8]);
+            }
 
             // ---- BA340 output card + LO2567 output transformer ----
             // Push-pull BC441/BC461: crossover notch -> odd harmonics,
@@ -211,8 +280,10 @@ void Innocenzi1081Processor::processBlock (juce::AudioBuffer<float>& buffer, juc
             s *= postGain;
             outTxLf[ch] = txLfC * outTxLf[ch] + (1 - txLfC) * s;
             float ohf = s - outTxLf[ch];
-            float olf = asymTanh (outTxLf[ch] * 1.25f, 0.7f + drive * 1.4f, 0.07f);
-            float ohfSat = pushPull (ohf, 0.55f + drive * 1.1f, 0.015f);
+            float olf = asymTanhAdaa (outTxLf[ch] * 1.25f, 0.7f + drive * 1.4f, 0.07f, adaaPrev[ch][4]);
+            float ohfSat = pushPull (ohf, 0.55f + drive * 1.1f, 0.015f, adaaPrev[ch][5]);
+            // BA340 second push-pull pass: crossover grit at low level
+            ohfSat = pushPull (ohfSat, 0.35f + drive * 0.7f, 0.010f, adaaPrev[ch][6]);
             s = olf * 0.94f + ohfSat;
             x[ch] = s;
         }

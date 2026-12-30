@@ -14,6 +14,31 @@ static float asymTanh (float x, float drive, float bias)
     return (std::tanh (drive * (x + bias)) - std::tanh (drive * bias)) / norm;
 }
 
+// First-order ADAA (antiderivative antialiasing) for the asymmetric tanh:
+// F(x) = log(cosh(k(x+bias)))/k is the antiderivative of tanh(k(x+bias)),
+// so (F(x)-F(xPrev))/(x-xPrev) is the exact average of the curve over the
+// sample interval. Combined with 4x oversampling this pushes aliasing
+// products far below audibility. logCosh is evaluated stably.
+static float logCosh (float z)
+{
+    float a = std::abs (z);
+    return a + std::log1p (std::exp (-2.0f * a)) - 0.6931471805599453f;
+}
+static float asymTanhAdaa (float x, float drive, float bias, float& prevX)
+{
+    float norm = std::tanh (drive * (1.0f + bias)) - std::tanh (drive * bias);
+    if (norm < 0.001f) norm = 0.001f;
+    float dx = x - prevX;
+    float y;
+    if (std::abs (dx) < 1.0e-5f || drive < 1.0e-4f)
+        y = std::tanh (drive * (x + bias));
+    else
+        y = (logCosh (drive * (x + bias)) - logCosh (drive * (prevX + bias)))
+            / (drive * dx);
+    prevX = x;
+    return (y - std::tanh (drive * bias)) / norm;
+}
+
 static float coeffForMs (float ms, double sr)
 {
     return std::exp (-1.0f / juce::jmax (1.0f, ms * 0.001f * (float) sr));
@@ -147,9 +172,16 @@ bool InnocenziVoiceStripAudioProcessor::isBusesLayoutSupported (const BusesLayou
         && (out == juce::AudioChannelSet::mono() || out == juce::AudioChannelSet::stereo());
 }
 
-void InnocenziVoiceStripAudioProcessor::prepareToPlay (double sr, int)
+void InnocenziVoiceStripAudioProcessor::prepareToPlay (double sr, int samplesPerBlock)
 {
-    sampleRate = sr;
+    baseSampleRate = sr;
+    sampleRate = sr * 4.0;
+    preparedBlockSize = juce::jmax (1, samplesPerBlock);
+    oversampler.initProcessing ((size_t) preparedBlockSize);
+    oversampler.reset();
+    setLatencySamples (juce::roundToInt (oversampler.getLatencyInSamples()));
+    monoScratch.setSize (2, preparedBlockSize);
+    for (auto& ch : adaaPrev) for (auto& v : ch) v = 0.0f;
     for (auto& ch : filters) for (auto& f : ch) f.reset();
     env1176 = envLaFast = envLaSlow = deessEnv = 0.0f;
     gain1176 = gainLa = limiterGain = 1.0f;
@@ -159,6 +191,44 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
                                                        juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    const int numSamples = buffer.getNumSamples();
+    if (numSamples > preparedBlockSize)
+    {
+        preparedBlockSize = numSamples;
+        oversampler.initProcessing ((size_t) preparedBlockSize);
+        oversampler.reset();
+    }
+    if (buffer.getNumChannels() >= 2)
+    {
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (buffer));
+        float* ptrs[2] = { osBlock.getChannelPointer (0), osBlock.getChannelPointer (1) };
+        juce::AudioBuffer<float> osBuffer (ptrs, 2, (int) osBlock.getNumSamples());
+        processChain (osBuffer);
+        auto outBlock = juce::dsp::AudioBlock<float> (buffer);
+        oversampler.processSamplesDown (outBlock);
+    }
+    else if (buffer.getNumChannels() == 1)
+    {
+        if (monoScratch.getNumSamples() < numSamples)
+            monoScratch.setSize (2, numSamples, false, false, true);
+        monoScratch.copyFrom (0, 0, buffer, 0, 0, numSamples);
+        monoScratch.copyFrom (1, 0, buffer, 0, 0, numSamples);
+        juce::AudioBuffer<float> stereoView (monoScratch.getArrayOfWritePointers(), 2, numSamples);
+        auto osBlock = oversampler.processSamplesUp (juce::dsp::AudioBlock<float> (stereoView));
+        float* ptrs[2] = { osBlock.getChannelPointer (0), osBlock.getChannelPointer (1) };
+        juce::AudioBuffer<float> osBuffer (ptrs, 2, (int) osBlock.getNumSamples());
+        processChain (osBuffer);
+        auto outBlock = juce::dsp::AudioBlock<float> (stereoView);
+        oversampler.processSamplesDown (outBlock);
+        buffer.copyFrom (0, 0, monoScratch, 0, 0, numSamples);
+    }
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
+        buffer.clear (ch, 0, numSamples);
+}
+
+void InnocenziVoiceStripAudioProcessor::processChain (juce::AudioBuffer<float>& buffer)
+{
+    sampleRate = baseSampleRate * 4.0;
     const int numSamples = buffer.getNumSamples();
     const int numCh = juce::jmin (2, buffer.getNumChannels());
     if (numCh == 0) return;
@@ -240,10 +310,17 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             for (int ch = 0; ch < 2; ++ch)
             {
                 float s = x[ch] * preGain;
+                // 610 input transformer: LF core saturation before the tubes
+                float txC = coeffForMs (0.65f, sampleRate);
+                soloTxLf[ch] = txC * soloTxLf[ch] + (1.0f - txC) * s;
+                float txHf = s - soloTxLf[ch];
+                s = asymTanhAdaa (soloTxLf[ch] * (1.0f + gAmt * 1.2f),
+                                  0.5f + gAmt * 1.4f, 0.08f, adaaPrev[ch][9]) * 0.94f
+                  + asymTanhAdaa (txHf, 0.4f + gAmt * 0.8f, 0.04f, adaaPrev[ch][10]);
                 // first triode: gentle asymmetric warmth
-                s = asymTanh (s, tubeK, 0.13f);
+                s = asymTanhAdaa (s, tubeK, 0.13f, adaaPrev[ch][0]);
                 // second stage (12AT7 driver): firmer, a touch more odd
-                s = asymTanh (s, 0.5f + gAmt * 1.1f, 0.05f);
+                s = asymTanhAdaa (s, 0.5f + gAmt * 1.1f, 0.05f, adaaPrev[ch][1]);
                 // impedance loading: low-pass whose corner follows Z
                 soloLp[ch] = lpC * soloLp[ch] + (1.0f - lpC) * s;
                 float loaded = s * (0.55f + zAmt * 0.45f)
@@ -266,8 +343,10 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             float hf = s - neveLf[ch];
             float k = 0.6f + drive * 3.2f;                  // Drive knob = preamp push
             float bias = 0.10f + drive * 0.10f;             // class-A asymmetry -> 2nd harmonic
-            float lfSat = asymTanh (neveLf[ch] * (1.0f + drive * 1.6f), k * 1.35f, bias);
-            float hfSat = asymTanh (hf, k, bias * 0.7f);
+            float lfSat = asymTanhAdaa (neveLf[ch] * (1.0f + drive * 1.6f), k * 1.35f, bias, adaaPrev[ch][2]);
+            float hfSat = asymTanhAdaa (hf, k, bias * 0.7f, adaaPrev[ch][3]);
+            // BA283 second class-A stage: gentle extra even harmonics
+            hfSat = asymTanhAdaa (hfSat, 0.35f + drive * 0.8f, 0.06f, adaaPrev[ch][7]);
             float coloured = lfSat * 0.92f + hfSat;
             float mixAmt = 0.25f + drive * 0.65f;           // always a little iron in the path
             x[ch] = s * (1.0f - mixAmt) + coloured * mixAmt;
@@ -297,9 +376,16 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             float fetAmt = juce::jlimit (0.0f, 1.0f, grDbNow / 14.0f);
             float fetDrive = 0.35f + fetAmt * 1.5f + (allButtons ? 0.9f : 0.0f);
             float fetBias = allButtons ? 0.16f : 0.045f;
-            float fetSat = asymTanh (s, fetDrive, fetBias);
+            float fetSat = asymTanhAdaa (s, fetDrive, fetBias, adaaPrev[ch][4]);
             float fetMix = 0.18f + fetAmt * 0.55f + (allButtons ? 0.25f : 0.0f);
             s = s * (1.0f - fetMix) + fetSat * fetMix;
+            // 1176 output transformer: LF saturation, HF stays open
+            float txC = coeffForMs (0.65f, sampleRate);
+            fetTxLf[ch] = txC * fetTxLf[ch] + (1.0f - txC) * s;
+            float txHf = s - fetTxLf[ch];
+            s = asymTanhAdaa (fetTxLf[ch] * (1.0f + fetAmt * 1.1f),
+                              0.55f + fetAmt * 1.3f, 0.06f, adaaPrev[ch][11]) * 0.94f
+              + txHf;
             x[ch] = s * fetOutGain;
         }
 
@@ -338,7 +424,9 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
             // gentle HF softening, very soft knee into saturation.
             float tubeDrive = 0.55f + laPeak * 0.9f
                             + juce::jlimit (0.0f, 0.6f, (param ("laGain") - 10.0f) * 0.03f);
-            float tubeSat = asymTanh (s, tubeDrive, 0.11f);
+            float tubeSat = asymTanhAdaa (s, tubeDrive, 0.11f, adaaPrev[ch][5]);
+            // 6AQ5 output tube after the 12AX7: second warm stage
+            tubeSat = asymTanhAdaa (tubeSat, 0.4f + laPeak * 0.5f, 0.07f, adaaPrev[ch][6]);
             float tubeMix = 0.30f + laPeak * 0.35f;
             s = s * (1.0f - tubeMix) + tubeSat * tubeMix;
             float lpC = coeffForMs (0.012f, sampleRate); // soft top end
@@ -361,7 +449,13 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         float excess = juce::jmax (0.0f, gainToDb (deessEnv) - deessThrDb);
         float reductionDb = juce::jmin (deessRange, excess * deessAmt);
         float subtract = juce::jlimit (0.0f, 0.9f, 1.0f - dbToGain (-reductionDb));
-        for (int ch = 0; ch < 2; ++ch) x[ch] -= band[ch] * subtract;
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            x[ch] -= band[ch] * subtract;
+            // de-esser VCA colour: faint even harmonics tracking reduction
+            float vca = asymTanhAdaa (x[ch], 0.3f + subtract * 0.9f, 0.05f, adaaPrev[ch][12]);
+            x[ch] = x[ch] * (1.0f - subtract * 0.35f) + vca * subtract * 0.35f;
+        }
 
         }
         // ---- Saturator: asymmetric soft clip, even harmonics, tone tilt ----
@@ -369,8 +463,11 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         {
             float dry = x[ch];
             float driven = dry * satGain;
-            float wet = std::tanh (driven + 0.18f * driven * std::abs (driven))
-                        / std::tanh (satGain * 0.7f + 0.3f) * 0.8f;
+            float shaped = driven + 0.18f * driven * std::abs (driven);
+            float wet = asymTanhAdaa (shaped, 1.0f, 0.0f, adaaPrev[ch][8])
+                        * (std::tanh (1.0f) ) / std::tanh (satGain * 0.7f + 0.3f) * 0.8f;
+            // second saturation stage (output tube/transformer of the box)
+            wet = asymTanhAdaa (wet, 0.4f + satAmt * 1.0f, 0.06f, adaaPrev[ch][13]);
             satLp[ch] = satLpCoeff * satLp[ch] + (1.0f - satLpCoeff) * wet;
             float toned = satTone < 0 ? satLp[ch]
                                       : wet + satTone * 0.5f * (wet - satLp[ch]);
@@ -393,6 +490,13 @@ void InnocenziVoiceStripAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         for (int ch = 0; ch < numCh; ++ch)
         {
             float out = x[ch] * limiterGain;
+            if (param ("in6") > 0.5f)
+            {
+                // analogue ceiling: soft saturation just above ceiling so
+                // intersample peaks (visible at 4x) are shaved, not squared
+                float ceilSoft = ceiling * 1.15f;
+                out = ceilSoft * std::tanh (out / ceilSoft);
+            }
             buffer.setSample (ch, i, out);
             outPeak = juce::jmax (outPeak, std::abs (out));
         }
