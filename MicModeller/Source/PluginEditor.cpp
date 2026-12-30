@@ -122,7 +122,7 @@ void InnocenziMicModellerEditor::paint (juce::Graphics& g)
     g.drawText ("INNOCENZI MIC MODELLER", 36, 8, 520, 30, juce::Justification::centredLeft);
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
     g.setColour (juce::Colour (0xffffb84d));
-    g.drawText ("sorgente Shure SM7B - clicca il microfono", 700, 12, 370, 24,
+    g.drawText ("sorgente Shure SM7B - clicca il microfono", 620, 12, 398, 24,
                 juce::Justification::centredRight);
     // clickable microphone drawings
     int selModel = (int) *processor.apvts.getRawParameterValue ("model");
@@ -175,7 +175,7 @@ void InnocenziMicModellerEditor::mouseDown (const juce::MouseEvent& e)
     auto pos = e.getPosition().toFloat()
                    / ((float) getWidth() / 1100.0f);
     // microphone drawings row
-    if (pos.y >= 30 && pos.y <= 195 && pos.x >= 20 && pos.x <= 1080)
+    if (pos.y >= 44 && pos.y <= 190 && pos.x >= 28 && pos.x <= 1070)
     {
         int idx = juce::jlimit (0, 16, (int) ((pos.x - 28.0f) / 61.5f));
         if (auto* param = processor.apvts.getParameter ("model"))

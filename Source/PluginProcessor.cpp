@@ -247,7 +247,6 @@ void InnocenziVoiceStripAudioProcessor::processChain (juce::AudioBuffer<float>& 
 
     const float inGain    = dbToGain (param ("input"));
     const float drive     = param ("drive") / 100.0f;
-    const float driveGain = 1.0f + drive * 7.0f;
 
     // 1176
     const float fetInGain = dbToGain (param ("fetIn"));
@@ -291,7 +290,7 @@ void InnocenziVoiceStripAudioProcessor::processChain (juce::AudioBuffer<float>& 
     {
         float x[2] = { 0.0f, 0.0f };
         for (int ch = 0; ch < numCh; ++ch)
-            x[ch] = buffer.getSample (ch, i) * inGain;
+            x[ch] = buffer.getSample (ch, i);
         if (numCh == 1) x[1] = x[0];
 
         // ---- Universal Audio Solo/610 tube preamp ----
@@ -332,7 +331,7 @@ void InnocenziVoiceStripAudioProcessor::processChain (juce::AudioBuffer<float>& 
         // Neve EQ + preamp colour
         if (param ("in1") > 0.5f) for (int ch = 0; ch < 2; ++ch)
         {
-            float s = x[ch];
+            float s = x[ch] * inGain;
             for (int f = 0; f < 4; ++f) s = filters[ch][f].process (s);
             // Neve 1073 colour: input transformer + BA283 class-A stage.
             // Predominantly 2nd harmonic with 3rd rising as you push it, and
@@ -352,10 +351,10 @@ void InnocenziVoiceStripAudioProcessor::processChain (juce::AudioBuffer<float>& 
             x[ch] = s * (1.0f - mixAmt) + coloured * mixAmt;
         }
 
-        for (int ch = 0; ch < 2; ++ch) x[ch] *= fetInGain;
         // ---- 1176 FET ----
         float level = 0.0f;
         if (param ("in2") > 0.5f) {
+        for (int ch = 0; ch < 2; ++ch) x[ch] *= fetInGain;
         level = juce::jmax (std::abs (x[0]), std::abs (x[1]));
         float c = level > env1176 ? fetAttC : fetRelC;
         env1176 = c * env1176 + (1 - c) * level;

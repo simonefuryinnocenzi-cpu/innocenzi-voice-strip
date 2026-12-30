@@ -21,12 +21,14 @@ const Def defs[] = {
     { "lowGain",  170, 985, 40, 0xff1c2a4a }, // dark blue filter-style inner
 };
 struct Scale { int cy; const char* labels[12]; int count; };
+// Scale labels in parameter-choice order (index 0 = slider minimum,
+// bottom-left, increasing clockwise) centred on each knob centre.
 const Scale scales[] = {
-    { 150, {"MIC","-40","-50","-60","-70","-80","-20","-10","0","+10"}, 10 },
-    { 360, {"OFF","15","10","6.8","4.7","3.3","OFF"}, 7 },
-    { 545, {"OFF","1.5","1.8","2.2","2.7","3.3","3.9","4.7","5.6","6.8","8.2"}, 11 },
-    { 790, {"OFF","220","270","330","390","470","560","680","820","1000","1200"}, 11 },
-    { 975, {"OFF","33","56","100","180","330"}, 6 },
+    { 168, {"0","10","20","30","40","50","60"}, 7 },
+    { 375, {"3.3","4.7","6.8","10","15","OFF"}, 6 },
+    { 585, {"1.5","1.8","2.2","2.7","3.3","3.9","4.7","5.6","6.8","8.2","OFF"}, 11 },
+    { 800, {"220","270","330","390","470","560","680","820","1000","1200","OFF"}, 11 },
+    { 985, {"33","56","100","180","330","OFF"}, 6 },
 };
 } // namespace
 
@@ -43,7 +45,7 @@ Innocenzi1081Editor::Innocenzi1081Editor (Innocenzi1081Processor& p)
         k->slider.setColour (juce::Slider::rotarySliderFillColourId, k->colour);
         k->slider.setColour (juce::Slider::rotarySliderOutlineColourId,
                              juce::Colour (0xffa0a4aa));
-        k->slider.setAlpha (1.0f);
+        k->slider.setAlpha (0.0f); // painted flat knob + pointer below
         addAndMakeVisible (k->slider);
         k->att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
             processor.apvts, def.id, k->slider);
@@ -79,8 +81,8 @@ void Innocenzi1081Editor::resized()
     for (auto& k : knobs)
         k->slider.setBounds (SB (juce::Rectangle<int> (k->x - k->r - 6, k->y - k->r - 6,
                              (k->r + 6) * 2, (k->r + 6) * 2)));
-    hmHiQBtn.setBounds (SB (juce::Rectangle<int> (105, 655, 62, 33)));
-    lmHiQBtn.setBounds (SB (juce::Rectangle<int> (195, 655, 62, 33)));
+    hmHiQBtn.setBounds (SB (juce::Rectangle<int> (105, 700, 62, 33)));
+    lmHiQBtn.setBounds (SB (juce::Rectangle<int> (195, 700, 62, 33)));
     phantomBtn.setBounds (SB (juce::Rectangle<int> (98, 1058, 62, 44))); phantomBtn.setAlpha (0.85f);
     eqInBtn.setBounds (SB (juce::Rectangle<int> (166, 1058, 62, 44))); eqInBtn.setAlpha (0.85f);
 }
@@ -147,6 +149,14 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
         g.drawEllipse (cx - r, cy - r, r * 2, r * 2, 2.5f);
         g.setColour (k->colour.brighter (0.25f));
         g.drawEllipse (cx - r + 6, cy - r + 6, (r - 6) * 2, (r - 6) * 2, 1.5f);
+        double norm = k->slider.valueToProportionOfLength (k->slider.getValue());
+        float ang = juce::MathConstants<float>::pi * 0.75f
+                  + (float) norm * juce::MathConstants<float>::pi * 1.5f;
+        g.setColour (juce::Colours::white);
+        g.drawLine (cx, cy, cx + (r - 7) * std::cos (ang),
+                    cy + (r - 7) * std::sin (ang), 5.0f);
+        g.setColour (k->colour.darker (0.7f));
+        g.fillEllipse (cx - 5, cy - 5, 10, 10);
     }
     // corner screws
     for (auto pt : { juce::Point<int>(26,26), {314,26}, {26,1154}, {314,1154} })
@@ -170,7 +180,7 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
     for (auto& sc : scales)
     {
-        float r = sc.cy == 150 ? 62.0f : 66.0f;
+        float r = sc.cy == 168 ? 54.0f : 62.0f;
         for (int i = 0; i < sc.count; ++i)
         {
             float a = juce::degreesToRadians (
@@ -186,8 +196,8 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
         }
     }
     // square blank + SOLO buttons (decorative, as on the module)
-    for (auto rect : { juce::Rectangle<int>(175,1060,70,44),
-                       juce::Rectangle<int>(175,1110,70,44) })
+    for (auto rect : { juce::Rectangle<int>(238,1058,70,44),
+                       juce::Rectangle<int>(238,1108,70,40) })
     {
         g.setColour (juce::Colour (0xffe8e8e4));
         g.fillRoundedRectangle (rect.toFloat(), 4.0f);
@@ -196,7 +206,7 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     }
     g.setColour (juce::Colour (0xff1e2228));
     g.setFont (juce::Font (16.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("SOLO", 175, 1122, 70, 20, juce::Justification::centred);
+    g.drawText ("SOLO", 238, 1118, 70, 20, juce::Justification::centred);
     // ---- veining + wear: brushed streaks, patina, scratches, dust ----
     {
         juce::Random rng (11);
@@ -236,5 +246,5 @@ void Innocenzi1081Editor::paint (juce::Graphics& g)
     g.setFont (juce::Font (18.0f, juce::Font::bold | juce::Font::italic));
     g.drawText ("1081", 30, 1128, 60, 22, juce::Justification::centredLeft);
     g.setFont (juce::Font (13.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("INNOCENZI", 120, 1152, 120, 18, juce::Justification::centred);
+    g.drawText ("INNOCENZI", 110, 1152, 120, 18, juce::Justification::centred);
 }

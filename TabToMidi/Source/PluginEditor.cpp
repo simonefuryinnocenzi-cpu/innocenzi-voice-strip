@@ -38,10 +38,13 @@ InnocenziTabToMidiEditor::InnocenziTabToMidiEditor (InnocenziTabToMidiProcessor&
 void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
 {
     {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, panelHyperBase64);
-        auto mb = mos.getMemoryBlock();
-        auto shell = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        static juce::Image shell = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, panelHyperBase64);
+            auto mb = mos.getMemoryBlock();
+            return juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        }();
         if (shell.isValid())
             g.drawImage (shell, getLocalBounds().toFloat(),
                          juce::RectanglePlacement::stretchToFit);
@@ -49,10 +52,13 @@ void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
             g.fillAll (juce::Colour (0xff8e1f24));
     }
     {
-        juce::MemoryOutputStream mos;
-        juce::Base64::convertFromBase64 (mos, logoInnocenziBase64);
-        auto mb = mos.getMemoryBlock();
-        auto logo = juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        static juce::Image logo = []
+        {
+            juce::MemoryOutputStream mos;
+            juce::Base64::convertFromBase64 (mos, logoInnocenziBase64);
+            auto mb = mos.getMemoryBlock();
+            return juce::ImageFileFormat::loadFrom (mb.getData(), mb.getSize());
+        }();
         if (logo.isValid())
             g.drawImage (logo, juce::Rectangle<float> (18, 4, 230, 46),
                          juce::RectanglePlacement::centred);
@@ -61,7 +67,7 @@ void InnocenziTabToMidiEditor::paint (juce::Graphics& g)
     g.setColour (juce::Colour (0xffffe9c4));
     g.drawText ("Tab to MIDI", 258, 12, 320, 36, juce::Justification::centredLeft);
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("BPM", 24, 452, 52, 24, juce::Justification::centredLeft);
+    g.drawText ("BPM", 24, bpmSlider.getY() + 6, 52, 24, juce::Justification::centredLeft);
 }
 void InnocenziTabToMidiEditor::resized()
 {
@@ -107,7 +113,7 @@ void InnocenziTabToMidiEditor::exportMidi()
                 {
                     int fret = body.substring (i).getIntValue();
                     int digits = juce::String (fret).length();
-                    notes.push_back ({ i * 240, openNotes[stringIndex] + fret });
+                    notes.push_back ({ i * 240, juce::jlimit (0, 127, openNotes[stringIndex] + fret) });
                     i += digits - 1;
                 }
             }
@@ -141,7 +147,9 @@ void InnocenziTabToMidiEditor::exportMidi()
         {
             auto out = fc.getResult();
             if (out == juce::File()) return;
+            out = out.withFileExtension ("mid");
             juce::FileOutputStream stream (out);
+            if (stream.openedOk()) { stream.setPosition (0); stream.truncate(); }
             if (stream.openedOk() && file.writeTo (stream))
                 statusLabel.setText ("MIDI esportato: " + out.getFileName(), juce::dontSendNotification);
             else

@@ -504,17 +504,19 @@ void InnocenziVoiceStripAudioProcessorEditor::paint (juce::Graphics& g)
                                     : juce::Colour (0xffe63c32);
             if (i / 20.0f > frac) c = c.withMultipliedBrightness (0.2f);
             g.setColour (c);
-            g.fillRect (cx - 72 + i * 7.4f, cy - 16, 5.0f, 24.0f);
+            g.fillRect (cx - 72.8f + i * 7.4f, cy - 16, 5.0f, 24.0f);
         }
         g.setColour (juce::Colour (0xfff0e6d2));
         g.setFont (juce::Font (11.0f, juce::Font::bold | juce::Font::italic));
-        g.drawText ("-20        -10        -5         0        +3",
-                    (int) cx - 78, (int) cy + 12, 156, 14,
-                    juce::Justification::centred);
+        static const char* marks[5] = { "-20", "-10", "-5", "0", "+3" };
+        static const float markF[5] = { 0.0f, 0.5f, 0.75f, 1.0f, 1.0f };
+        for (int m = 0; m < 4; ++m)
+            g.drawText (marks[m], (int) (cx - 72.8f + markF[m] * 145.6f) - 20,
+                        (int) cy + 12, 40, 14, juce::Justification::centred);
         g.setFont (juce::Font (13.0f, juce::Font::bold | juce::Font::italic));
     };
-    ledVu (599, 168, juce::jlimit (0.0f, 1.0f, processor.gr1176Db.load() / 20.0f));
-    ledVu (823, 168, juce::jlimit (0.0f, 1.0f, processor.grLa2aDb.load() / 20.0f));
+    ledVu (599, 168, juce::jlimit (0.0f, 1.0f, -processor.gr1176Db.load() / 20.0f));
+    ledVu (823.5f, 168, juce::jlimit (0.0f, 1.0f, -processor.grLa2aDb.load() / 20.0f));
     static const float inPos[7][2] = { {78,146},{374,146},{668,596},{823,588},
                                        {1049,588},{1274,588},{1500,588} };
     for (int sec = 0; sec < 7; ++sec)

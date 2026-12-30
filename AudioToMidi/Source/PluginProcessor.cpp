@@ -322,7 +322,7 @@ bool InnocenziAudioToMidiProcessor::exportMidiFile (const juce::File& file, doub
             if (n.endSec - n.startSec < 0.045)
                 continue; // spurious blip
             if (! clean.empty() && clean.back().note == n.note
-                && n.startSec - clean.back().endSec < 0.09)
+                && n.startSec - clean.back().endSec < 0.035)
             {
                 clean.back().endSec = juce::jmax (clean.back().endSec, n.endSec);
                 continue;

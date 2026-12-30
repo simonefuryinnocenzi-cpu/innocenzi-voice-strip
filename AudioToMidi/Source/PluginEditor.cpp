@@ -152,7 +152,7 @@ void InnocenziAudioToMidiEditor::paint (juce::Graphics& g)
                                 : juce::Colour (0xffe63c32);
         if (i / 36.0f > frac) c = c.withMultipliedBrightness (0.2f);
         g.setColour (c);
-        g.fillRect (36.0f + i * 19.0f, 183.0f, 13.0f, 12.0f);
+        g.fillRect (41.0f + i * 19.0f, 183.0f, 13.0f, 12.0f);
     }
     g.setColour (juce::Colours::white);
     g.setFont (juce::Font (15.0f, juce::Font::bold | juce::Font::italic));
@@ -235,7 +235,7 @@ void InnocenziAudioToMidiEditor::resized()
         x += 118;
     }
     bpmLabel.setBounds (SB (juce::Rectangle<int> (28, 390, 52, 24)));
-    bpmSlider.setBounds (SB (juce::Rectangle<int> (84, 384, 320, 34))); // BPM fader
+    bpmSlider.setBounds (SB (juce::Rectangle<int> (92, 384, 268, 34))); // bounds == drawn track 92..360
     exportButton.setBounds (SB (juce::Rectangle<int> (420, 388, 150, 36)));
     clearButton.setBounds (SB (juce::Rectangle<int> (582, 388, 150, 36)));
 }
