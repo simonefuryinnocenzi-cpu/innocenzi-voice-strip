@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "KnobPhoto.h"
+#include "PanelCream.h"
 #include <cmath>
 
 // Innocenzi Pultec: cream EQP-1A style panel, photographic knobs centred
@@ -34,10 +35,16 @@ const juce::Colour panel { 0xffd8d0bc };
 InnocenziPultecEditor::InnocenziPultecEditor (InnocenziPultecProcessor& p)
     : AudioProcessorEditor (&p), processor (p)
 {
-    juce::MemoryOutputStream mos;
-    if (juce::Base64::convertFromBase64 (mos, knobPhotoBase64))
-        knobImage = juce::ImageFileFormat::loadFrom (mos.getMemoryBlock().getData(),
-                                                     mos.getMemoryBlock().getSize());
+    auto loadBase64 = [] (const char* b64)
+    {
+        juce::MemoryOutputStream mos;
+        if (juce::Base64::convertFromBase64 (mos, b64))
+            return juce::ImageFileFormat::loadFrom (mos.getMemoryBlock().getData(),
+                                                    mos.getMemoryBlock().getSize());
+        return juce::Image();
+    };
+    knobImage = loadBase64 (knobPhotoBase64);
+    panelImage = loadBase64 (panelCreamBase64);
 
     for (auto& def : knobDefs)
     {
@@ -86,21 +93,12 @@ void InnocenziPultecEditor::resized()
 void InnocenziPultecEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1200.0f));
-    g.setColour (panel);
-    g.fillRect (0, 0, 1200, 520);
-
-    // flat wear: faint horizontal grain + speckles
-    juce::Random rng (7);
-    for (int i = 0; i < 700; ++i)
+    if (panelImage.isValid())
+        g.drawImage (panelImage, juce::Rectangle<float> (0, 0, 1200, 520));
+    else
     {
-        float x = rng.nextFloat() * 1200, y = rng.nextFloat() * 520;
-        g.setColour (juce::Colours::white.withAlpha (0.02f + rng.nextFloat() * 0.05f));
-        g.drawLine (x, y, x + 30 + rng.nextFloat() * 160, y, 1.0f);
-    }
-    for (int i = 0; i < 350; ++i)
-    {
-        g.setColour (juce::Colour (0xff5a503c).withAlpha (0.05f + rng.nextFloat() * 0.12f));
-        g.fillRect (rng.nextFloat() * 1200, rng.nextFloat() * 520, 1.6f, 1.6f);
+        g.setColour (panel);
+        g.fillRect (0, 0, 1200, 520);
     }
 
     g.setColour (juce::Colour (0xff786e58));

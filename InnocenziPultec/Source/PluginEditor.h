@@ -23,5 +23,6 @@ private:
     juce::ToggleButton inBtn { "IN" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> inAtt;
     juce::Image knobImage;
+    juce::Image panelImage;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (InnocenziPultecEditor)
 };
