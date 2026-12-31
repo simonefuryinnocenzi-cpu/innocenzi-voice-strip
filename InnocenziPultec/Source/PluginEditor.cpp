@@ -1,11 +1,13 @@
 #include "PluginEditor.h"
 #include "KnobPhoto.h"
-#include "PanelCream.h"
+#include "PanelSlate.h"
 #include <cmath>
 
-// Innocenzi Pultec: cream EQP-1A style panel, photographic knobs centred
-// in their sections, flat italic lettering, no 3D. Design size 1200x520,
-// zoom 40%-200% with fixed aspect ratio, opens at 80%.
+// Innocenzi Pultec, MixWave-style interface: black top strip with
+// INPUT/OUTPUT, slate-blue hyperrealistic empty shell, original EQP-1A
+// layout (BOOST/ATTEN big knobs, CPS/KCS selectors, BANDWIDTH, ATTEN SEL),
+// photographic knobs centred and rotating on their exact axis, flat
+// italic lettering, no 3D. Design 1200x560, zoom 40%-200%, opens at 80%.
 namespace
 {
 struct KnobDef
@@ -15,21 +17,22 @@ struct KnobDef
     const char* label;
     const char* scale[7];
     int scaleCount;
+    bool labelAbove;
+    bool numbers;
 };
 const KnobDef knobDefs[10] = {
-    { "lowFreq",       140, 202, 40, "CPS",       { "20", "30", "60", "100" }, 4 },
-    { "lowBoost",      140, 388, 54, "BOOST",     {}, 0 },
-    { "lowAtten",      318, 388, 54, "ATTEN",     {}, 0 },
-    { "highFreq",      540, 202, 40, "KCS",       { "3", "4", "5", "8", "10", "12", "16" }, 7 },
-    { "highBoost",     540, 388, 54, "BOOST",     {}, 0 },
-    { "bandwidth",     718, 388, 54, "BANDWIDTH", {}, 0 },
-    { "highAttenFreq", 905, 202, 40, "KCS",       { "5", "10", "20" }, 3 },
-    { "highAtten",     905, 388, 54, "ATTEN",     {}, 0 },
-    { "drive",         1085, 202, 40, "DRIVE",    {}, 0 },
-    { "output",        1085, 388, 54, "OUTPUT",   {}, 0 },
+    { "drive",         120,  88, 34, "INPUT",     {}, 0, true,  true },
+    { "output",        1080, 88, 34, "OUTPUT",    {}, 0, true,  true },
+    { "lowBoost",      200, 278, 54, "BOOST",     {}, 0, false, true },
+    { "lowAtten",      420, 278, 54, "ATTEN",     {}, 0, false, true },
+    { "highBoost",     760, 278, 54, "BOOST",     {}, 0, false, true },
+    { "highAtten",     980, 278, 54, "ATTEN",     {}, 0, false, true },
+    { "lowFreq",       200, 452, 38, "CPS",       { "20", "30", "60", "100" }, 4, false, true },
+    { "highFreq",      700, 452, 38, "KCS",       { "3", "4", "5", "8", "10", "12", "16" }, 7, false, true },
+    { "bandwidth",     890, 452, 44, "BANDWIDTH", {}, 0, false, false },
+    { "highAttenFreq", 1080, 452, 38, "ATTEN SEL", { "5", "10", "20" }, 3, false, true },
 };
-const juce::Colour ink { 0xff342e24 };
-const juce::Colour panel { 0xffd8d0bc };
+const juce::Colour ink { 0xffeef0f2 };
 } // namespace
 
 InnocenziPultecEditor::InnocenziPultecEditor (InnocenziPultecProcessor& p)
@@ -44,7 +47,7 @@ InnocenziPultecEditor::InnocenziPultecEditor (InnocenziPultecProcessor& p)
         return juce::Image();
     };
     knobImage = loadBase64 (knobPhotoBase64);
-    panelImage = loadBase64 (panelCreamBase64);
+    panelImage = loadBase64 (panelSlateBase64);
 
     for (auto& def : knobDefs)
     {
@@ -63,9 +66,9 @@ InnocenziPultecEditor::InnocenziPultecEditor (InnocenziPultecProcessor& p)
         processor.apvts, "in", inBtn);
 
     setResizable (true, true);
-    setResizeLimits (480, 208, 2400, 1040); // zoom 40% - 200%
-    getConstrainer()->setFixedAspectRatio (1200.0 / 520.0);
-    setSize (960, 416); // opens at 80%
+    setResizeLimits (480, 224, 2400, 1120); // zoom 40% - 200%
+    getConstrainer()->setFixedAspectRatio (1200.0 / 560.0);
+    setSize (960, 448); // opens at 80%
     startTimerHz (20);
 }
 
@@ -87,62 +90,72 @@ void InnocenziPultecEditor::resized()
             SB (juce::Rectangle<int> (def.cx - def.r - 8, def.cy - def.r - 8,
                                       (def.r + 8) * 2, (def.r + 8) * 2)));
     }
-    inBtn.setBounds (SB (juce::Rectangle<int> (1028, 30, 70, 44)));
+    inBtn.setBounds (SB (juce::Rectangle<int> (382, 420, 76, 46)));
 }
 
 void InnocenziPultecEditor::paint (juce::Graphics& g)
 {
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1200.0f));
     if (panelImage.isValid())
-        g.drawImage (panelImage, juce::Rectangle<float> (0, 0, 1200, 520));
+        g.drawImage (panelImage, juce::Rectangle<float> (0, 0, 1200, 560));
     else
     {
-        g.setColour (panel);
-        g.fillRect (0, 0, 1200, 520);
+        g.setColour (juce::Colour (0xff4a5a68));
+        g.fillRect (0, 0, 1200, 560);
+        g.setColour (juce::Colour (0xff14181c));
+        g.fillRect (0, 0, 1200, 140);
     }
 
-    g.setColour (juce::Colour (0xff786e58));
-    g.drawRoundedRectangle (6, 6, 1188, 508, 14, 3);
-    const int screws[4][2] = { { 28, 28 }, { 1172, 28 }, { 28, 492 }, { 1172, 492 } };
+    const int screws[4][2] = { { 26, 26 }, { 1174, 26 }, { 26, 534 }, { 1174, 534 } };
     for (auto& screw : screws)
     {
         int cx = screw[0], cy = screw[1];
-    {
-        g.setColour (juce::Colour (0xff968e7a));
-        g.fillEllipse ((float) cx - 11, (float) cy - 11, 22, 22);
-        g.setColour (juce::Colour (0xff5a5240));
-        g.drawEllipse ((float) cx - 11, (float) cy - 11, 22, 22, 2.0f);
-        g.drawLine ((float) cx - 7, (float) cy, (float) cx + 7, (float) cy, 3.0f);
+        g.setColour (juce::Colour (0xff787e84));
+        g.fillEllipse ((float) cx - 10, (float) cy - 10, 20, 20);
+        g.setColour (juce::Colour (0xff3c4046));
+        g.drawEllipse ((float) cx - 10, (float) cy - 10, 20, 20, 2.0f);
+        g.drawLine ((float) cx - 6, (float) cy, (float) cx + 6, (float) cy, 3.0f);
     }
-    }
-    g.setColour (juce::Colour (0xff8c8269).withAlpha (0.65f));
-    g.drawLine (405, 92, 405, 496, 2.0f);
-    g.drawLine (810, 92, 810, 496, 2.0f);
+    g.setColour (ink.withAlpha (0.35f));
+    g.drawLine (600, 150, 600, 538, 2.0f);
 
     // flat italic lettering, single pass
     g.setColour (ink);
-    g.setFont (juce::Font (44.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("Innocenzi", juce::Rectangle<int> (40, 28, 300, 50), juce::Justification::centredLeft);
-    g.setFont (juce::Font (34.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("PULTEC  EQP-1A", juce::Rectangle<int> (420, 30, 360, 46), juce::Justification::centred);
-    g.setFont (juce::Font (25.0f, juce::Font::bold | juce::Font::italic));
-    g.drawText ("LOW FREQUENCY", juce::Rectangle<int> (62, 96, 320, 34), juce::Justification::centred);
-    g.drawText ("HIGH FREQUENCY", juce::Rectangle<int> (447, 96, 320, 34), juce::Justification::centred);
-    g.drawText ("HIGH ATTEN \xc2\xb7 OUTPUT", juce::Rectangle<int> (820, 96, 350, 34), juce::Justification::centred);
+    g.setFont (juce::Font (40.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText ("Innocenzi", juce::Rectangle<int> (400, 34, 400, 48), juce::Justification::centred);
+    g.setFont (juce::Font (19.0f));
+    g.setColour (juce::Colour (0xffc8ced4));
+    g.drawText ("PULTEC EQP-1A \xc2\xb7 PROGRAM EQUALIZER",
+                juce::Rectangle<int> (350, 88, 500, 28), juce::Justification::centred);
+    g.setColour (ink);
+    g.setFont (juce::Font (26.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText ("LOW FREQUENCY", juce::Rectangle<int> (130, 150, 360, 34), juce::Justification::centred);
+    g.drawText ("HIGH FREQUENCY", juce::Rectangle<int> (710, 150, 360, 34), juce::Justification::centred);
 
-    // IN switch + lamp
+    // IN switch + power lamp
     bool inOn = *processor.apvts.getRawParameterValue ("in") > 0.5f;
-    g.setColour (juce::Colour (0xff3c362c));
-    g.fillRoundedRectangle (1032, 34, 60, 36, 8);
-    g.setColour (inOn ? juce::Colour (0xfff0ebdc) : juce::Colour (0xff8c8474));
+    g.setColour (juce::Colour (0xff181c22));
+    g.fillRoundedRectangle (386, 424, 68, 38, 8);
+    g.setColour (inOn ? ink : juce::Colour (0xff8c949c));
     g.setFont (juce::Font (22.0f, juce::Font::bold));
-    g.drawText ("IN", juce::Rectangle<int> (1032, 34, 60, 36), juce::Justification::centred);
-    g.setColour (inOn ? juce::Colour (0xffc8281e) : juce::Colour (0xff6e4a44));
-    g.fillEllipse (1112, 38, 28, 28);
-    g.setColour (juce::Colour (0xff786050));
-    g.drawEllipse (1112, 38, 28, 28, 2.0f);
+    g.drawText ("IN", juce::Rectangle<int> (386, 424, 68, 38), juce::Justification::centred);
+    g.setColour (inOn ? juce::Colour (0xffcd2a20) : juce::Colour (0xff5e403c));
+    g.fillEllipse (406, 472, 28, 28);
+    g.setColour (juce::Colour (0xff5a3c34));
+    g.drawEllipse (406, 472, 28, 28, 2.0f);
+    g.setColour (ink);
+    g.setFont (juce::Font (20.0f, juce::Font::bold | juce::Font::italic));
+    g.drawText ("POWER", juce::Rectangle<int> (360, 508, 120, 26), juce::Justification::centred);
 
-    // knobs
+    // bandwidth ends
+    g.setFont (juce::Font (15.0f));
+    g.setColour (juce::Colour (0xffcdd3d9));
+    g.drawText ("SHARP", juce::Rectangle<int> (890 - 84 - 34, 452 - 11, 68, 22), juce::Justification::centred);
+    g.drawText ("BROAD", juce::Rectangle<int> (890 + 84 - 34, 452 - 11, 68, 22), juce::Justification::centred);
+
+    // knobs: photographic sprite rotated about its exact centre,
+    // white pointer aligned with the rotation, slider bounds centred
+    // on the same point so drag and drawing can never drift apart.
     for (int i = 0; i < 10; ++i)
     {
         auto& def = knobDefs[i];
@@ -150,34 +163,31 @@ void InnocenziPultecEditor::paint (juce::Graphics& g)
         double norm = knobs[(size_t) i]->slider.valueToProportionOfLength (
             knobs[(size_t) i]->slider.getValue());
 
-        // seat
-        g.setColour (juce::Colour (0xffc4baa2));
-        g.fillEllipse (cx - r - 7, cy - r - 7, (r + 7) * 2, (r + 7) * 2);
-        g.setColour (juce::Colour (0xff827860));
-        g.drawEllipse (cx - r - 7, cy - r - 7, (r + 7) * 2, (r + 7) * 2, 2.0f);
+        g.setColour (juce::Colour (0xff343e48).withAlpha (0.65f));
+        g.fillEllipse (cx - r - 6, cy - r - 6, (r + 6) * 2, (r + 6) * 2);
+        g.setColour (juce::Colour (0xff1e242c));
+        g.drawEllipse (cx - r - 6, cy - r - 6, (r + 6) * 2, (r + 6) * 2, 2.0f);
 
-        // scale ticks + labels, centred on the knob
         g.setColour (ink);
-        g.setFont (juce::Font (19.0f));
+        g.setFont (juce::Font (18.0f));
         int ticks = def.scaleCount > 0 ? def.scaleCount : 11;
         for (int t = 0; t < ticks; ++t)
         {
             double frac = ticks > 1 ? (double) t / (ticks - 1) : 0.5;
             float a = juce::MathConstants<float>::pi * (-1.25f + 1.5f * (float) frac);
-            g.drawLine (cx + (r + 10) * std::cos (a), cy + (r + 10) * std::sin (a),
-                        cx + (r + 17) * std::cos (a), cy + (r + 17) * std::sin (a), 2.0f);
+            g.drawLine (cx + (r + 9) * std::cos (a), cy + (r + 9) * std::sin (a),
+                        cx + (r + 16) * std::cos (a), cy + (r + 16) * std::sin (a), 2.0f);
             const char* label = nullptr;
             if (def.scaleCount > 0) label = def.scale[t];
-            else if (t == 0) label = "0";
-            else if (t == 10) label = "10";
+            else if (def.numbers && t == 0) label = "0";
+            else if (def.numbers && t == 10) label = "10";
             if (label != nullptr)
                 g.drawText (label,
-                            juce::Rectangle<float> (cx + (r + 30) * std::cos (a) - 22,
-                                                    cy + (r + 30) * std::sin (a) - 11, 44, 22),
+                            juce::Rectangle<float> (cx + (r + 28) * std::cos (a) - 22,
+                                                    cy + (r + 28) * std::sin (a) - 11, 44, 22),
                             juce::Justification::centred);
         }
 
-        // photographic knob sprite, rotated about its exact centre
         if (knobImage.isValid())
         {
             float s = (r * 2) / (float) knobImage.getWidth();
@@ -192,16 +202,15 @@ void InnocenziPultecEditor::paint (juce::Graphics& g)
             g.setColour (juce::Colour (0xff1c1c1e));
             g.fillEllipse (cx - r, cy - r, r * 2, r * 2);
         }
-        // white pointer line, aligned with the sprite rotation
         float a = juce::MathConstants<float>::pi * (-1.25f + 1.5f * (float) norm);
-        g.setColour (juce::Colour (0xfff5f2eb));
-        g.drawLine (cx + 10 * std::cos (a), cy + 10 * std::sin (a),
-                    cx + (r - 8) * std::cos (a), cy + (r - 8) * std::sin (a), 6.0f);
+        g.setColour (juce::Colour (0xfff5f6f8));
+        g.drawLine (cx + 9 * std::cos (a), cy + 9 * std::sin (a),
+                    cx + (r - 7) * std::cos (a), cy + (r - 7) * std::sin (a), 6.0f);
 
         g.setColour (ink);
-        g.setFont (juce::Font (23.0f, juce::Font::bold | juce::Font::italic));
-        g.drawText (def.label,
-                    juce::Rectangle<float> (cx - 90, cy + r + 22, 180, 26),
+        g.setFont (juce::Font (22.0f, juce::Font::bold | juce::Font::italic));
+        float ly = def.labelAbove ? cy - r - 42 : cy + r + 20;
+        g.drawText (def.label, juce::Rectangle<float> (cx - 90, ly, 180, 26),
                     juce::Justification::centred);
     }
 }
