@@ -30,6 +30,8 @@ workflows:
           cmake --build build-tab
           cmake -S InnocenziPultec -B build-pultec -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
           cmake --build build-pultec
+          cmake -S NeuralConsole -B build-neural -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+          cmake --build build-neural
       - name: Collect plugin
         script: |
           mkdir -p dist
@@ -47,6 +49,9 @@ workflows:
           cp -R "$(find build-tab -name '*.vst3' | head -1)" dist/
           cp -R "$(find build-pultec -name 'Innocenzi Pultec.component' | head -1)" dist/
           cp -R "$(find build-pultec -name '*.vst3' | head -1)" dist/
+          cp -R "$(find build-neural -name 'Innocenzi Neural Console.component' | head -1)" dist/
+          find build-neural -name '*.vst3' -print
+          cp -R "$(find build-neural -name '*.vst3' | head -1)" dist/
           ditto -c -k --keepParent dist InnocenziVoiceStrip-macOS.zip
           ls -la dist
     artifacts:
